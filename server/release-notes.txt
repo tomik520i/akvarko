@@ -1,0 +1,7 @@
+První testovací verze
+Zrcadlo akvária – akvária, ryby a jejich počty
+Připomínky krmení s tlačítky Nakrmeno a Odložit
+Kontrola kompatibility ryb (teplota, pH, dravci, hejna, objem)
+Databáze 56 druhů s fotkami
+Vzhled „tekuté sklo“ a živé pozadí s rybkami – i se zlatou rybkou
+Zprávy adminovi přímo z appky

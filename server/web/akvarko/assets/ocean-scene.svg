@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1100" width="1600" height="1100">
+  <defs>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2aa6c2"/>
+      <stop offset=".35" stop-color="#11718f"/>
+      <stop offset=".7" stop-color="#083f58"/>
+      <stop offset="1" stop-color="#04202f"/>
+    </linearGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="coral" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffb74d" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffb74d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rose" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#f06292" stop-opacity=".40"/>
+      <stop offset="1" stop-color="#f06292" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyan" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#9ff3ff" stop-opacity=".50"/>
+      <stop offset="1" stop-color="#9ff3ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lime" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#8ee66b" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#8ee66b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9bd84"/>
+      <stop offset="1" stop-color="#8a6a3a"/>
+    </linearGradient>
+    <linearGradient id="weed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3fae6f"/>
+      <stop offset="1" stop-color="#0f4a33"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="1100" fill="url(#water)"/>
+
+  <!-- barevná světla – dávají sklu co lámat -->
+  <circle cx="1320" cy="210" r="420" fill="url(#cyan)"/>
+  <circle cx="230" cy="860" r="460" fill="url(#coral)"/>
+  <circle cx="1250" cy="720" r="360" fill="url(#rose)"/>
+  <circle cx="760" cy="980" r="380" fill="url(#lime)"/>
+
+  <!-- paprsky od hladiny -->
+  <g fill="url(#ray)">
+    <polygon points="120,0 260,0 560,980 380,980"/>
+    <polygon points="520,0 600,0 860,940 740,940"/>
+    <polygon points="840,0 1000,0 1300,1000 1120,1000"/>
+    <polygon points="1240,0 1320,0 1560,900 1450,900"/>
+  </g>
+
+  <!-- hladina -->
+  <path d="M0 26 C200 6 400 46 600 26 S1000 6 1200 26 1500 46 1600 26 V0 H0Z" fill="#bff6ff" opacity=".35"/>
+
+  <!-- vzdálené ryby (siluety) -->
+  <g fill="#063247" opacity=".45">
+    <path d="M1080 330 q40 -26 80 0 q-40 26 -80 0z M1080 330 l-22 -14 v28z"/>
+    <path d="M1180 370 q32 -20 64 0 q-32 20 -64 0z M1180 370 l-18 -11 v22z"/>
+    <path d="M1010 400 q28 -18 56 0 q-28 18 -56 0z M1010 400 l-15 -10 v20z"/>
+    <path d="M300 250 q36 -22 72 0 q-36 22 -72 0z M372 250 l20 -12 v24z"/>
+    <path d="M380 290 q26 -16 52 0 q-26 16 -52 0z M432 290 l15 -9 v18z"/>
+  </g>
+
+  <!-- kameny -->
+  <g>
+    <ellipse cx="1330" cy="1010" rx="170" ry="70" fill="#3a4a52"/>
+    <ellipse cx="1300" cy="995" rx="120" ry="44" fill="#4f626b"/>
+    <ellipse cx="420" cy="1030" rx="120" ry="44" fill="#41525a"/>
+  </g>
+
+  <!-- rostliny -->
+  <g fill="url(#weed)" opacity=".92">
+    <path d="M40 1100 C10 980 90 860 60 700 C120 840 80 960 110 1100Z"/>
+    <path d="M110 1100 C90 940 170 820 140 620 C220 800 170 950 190 1100Z"/>
+    <path d="M190 1100 C180 1000 230 900 220 800 C270 900 250 1010 260 1100Z"/>
+    <path d="M1460 1100 C1430 960 1520 840 1490 660 C1570 820 1520 960 1540 1100Z"/>
+    <path d="M1530 1100 C1510 990 1570 900 1560 780 C1620 900 1590 1000 1600 1100Z"/>
+    <path d="M1380 1100 C1370 1010 1420 940 1410 860 C1460 940 1440 1020 1450 1100Z"/>
+  </g>
+
+  <!-- písek -->
+  <path d="M0 1030 C300 990 600 1060 900 1030 S1400 990 1600 1020 V1100 H0Z" fill="url(#sand)"/>
+
+  <!-- bubliny -->
+  <g fill="none" stroke="#ffffff" stroke-opacity=".38" stroke-width="2">
+    <circle cx="1500" cy="160" r="9"/><circle cx="1520" cy="240" r="6"/><circle cx="1490" cy="320" r="11"/>
+    <circle cx="1510" cy="420" r="5"/><circle cx="1480" cy="520" r="8"/><circle cx="1500" cy="640" r="4"/>
+    <circle cx="660" cy="180" r="7"/><circle cx="700" cy="420" r="5"/><circle cx="880" cy="300" r="9"/>
+    <circle cx="980" cy="560" r="6"/><circle cx="1140" cy="150" r="5"/><circle cx="260" cy="420" r="8"/>
+    <circle cx="190" cy="140" r="6"/><circle cx="520" cy="640" r="7"/><circle cx="1080" cy="820" r="5"/>
+  </g>
+  <g fill="#ffffff" fill-opacity=".35">
+    <circle cx="1497" cy="157" r="2.5"/><circle cx="1487" cy="317" r="3"/><circle cx="877" cy="297" r="2.5"/>
+    <circle cx="257" cy="417" r="2.2"/><circle cx="657" cy="177" r="2"/>
+  </g>
+</svg>

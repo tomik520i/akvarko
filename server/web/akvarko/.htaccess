@@ -1,0 +1,32 @@
+Options -Indexes
+DirectoryIndex index.php
+
+AddType application/vnd.android.package-archive .apk
+
+RewriteEngine On
+RewriteBase /akvarko/
+
+# interní soubory nikdy ven
+RewriteRule ^_lib(/|$) - [F,L]
+RewriteRule (^|/)\. - [F,L]
+
+# API: /akvarko/api/v1/... -> api/index.php?r=v1/...
+RewriteRule ^api/(v[0-9]+(/.*)?)$ api/index.php?r=$1 [L,QSA]
+
+# hezké adresy stránek
+RewriteRule ^(stazeni|feedback|soukromi|druhy)/?$ $1.php [L]
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    <FilesMatch "\.apk$">
+        Header set Content-Disposition "attachment"
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "version\.json$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "\.(webp|svg|png|jpg)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- vlny -->
+    <path android:fillColor="#4FC3D4"
+        android:pathData="M24,58c8,-4 15,4 23,0s15,-4 23,0s11,-3 14,-2v14a8,8 0 0,1 -8,8H32a8,8 0 0,1 -8,-8z" />
+    <!-- rybka -->
+    <path android:fillColor="#FFB74D"
+        android:pathData="M34,48c8,-10 24,-10 32,0c-8,10 -24,10 -32,0z" />
+    <path android:fillColor="#FFB74D"
+        android:pathData="M66,48l10,-8v16z" />
+    <path android:fillColor="#12303A"
+        android:pathData="M41,47m-2.2,0a2.2,2.2 0,1 1,4.4 0a2.2,2.2 0,1 1,-4.4 0" />
+    <!-- bublinky -->
+    <path android:fillColor="#E0F7FA"
+        android:pathData="M36,34m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    <path android:fillColor="#E0F7FA"
+        android:pathData="M31,28m-1.6,0a1.6,1.6 0,1 1,3.2 0a1.6,1.6 0,1 1,-3.2 0" />
+</vector>

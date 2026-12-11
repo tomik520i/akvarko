@@ -1,0 +1,172 @@
+package cz.opicebot.akvarko.ui.aquarium
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import cz.opicebot.akvarko.ui.glass.GlassButton
+import cz.opicebot.akvarko.ui.glass.GlassCard
+import cz.opicebot.akvarko.ui.glass.GlassIconButton
+import cz.opicebot.akvarko.ui.glass.GlassPage
+import cz.opicebot.akvarko.ui.glass.GlassSegmented
+import cz.opicebot.akvarko.ui.glass.GlassStyle
+import cz.opicebot.akvarko.ui.glass.LocalNavInset
+import cz.opicebot.akvarko.ui.glass.OnOcean
+import cz.opicebot.akvarko.ui.glass.OnOceanMuted
+import cz.opicebot.akvarko.ui.glass.glass
+import cz.opicebot.akvarko.ui.glass.glassSurfaceColor
+import cz.opicebot.akvarko.ui.glass.LocalBackdrop
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.opicebot.akvarko.AppGraph
+import cz.opicebot.akvarko.compat.Compatibility
+import cz.opicebot.akvarko.compat.Issue
+import cz.opicebot.akvarko.compat.Level
+import cz.opicebot.akvarko.compat.StockItem
+import cz.opicebot.akvarko.data.AquariumActions
+import cz.opicebot.akvarko.data.Species
+import cz.opicebot.akvarko.ui.EmptyState
+import cz.opicebot.akvarko.ui.LevelDot
+import cz.opicebot.akvarko.ui.color
+import cz.opicebot.akvarko.ui.pieces
+import cz.opicebot.akvarko.ui.species.SpeciesImage
+import cz.opicebot.akvarko.ui.species.SpeciesRow
+import cz.opicebot.akvarko.ui.species.SpeciesSearchField
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
+    val dao = AppGraph.dao
+    val scope = rememberCoroutineScope()
+    val aquarium by dao.observe(aquariumId).collectAsStateWithLifecycle(initialValue = null)
+    val stock by dao.observeStock(aquariumId).collectAsStateWithLifecycle(initialValue = emptyList())
+    var query by rememberSaveable { mutableStateOf("") }
+    var picked by remember { mutableStateOf<Species?>(null) }
+    val results = remember(query) { AppGraph.species.search(query) }
+
+    GlassPage(
+        title = "Přidat do: ${aquarium?.name ?: ""}",
+        onBack = onDone,
+        backIcon = Icons.AutoMirrored.Filled.ArrowBack,
+    ) {
+        SpeciesSearchField(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        if (results.isEmpty()) {
+            EmptyState("🔍", "Nic nenalezeno", "Zkus jiný název. Komunitní databáze s dalšími druhy přijde brzy.")
+        } else {
+            LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(results, key = { it.id }) { s ->
+                    val have = stock.firstOrNull { it.speciesId == s.id }?.count
+                    SpeciesRow(s, onClick = { picked = s }) {
+                        if (have != null) Text("máš $have", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+
+    val a = aquarium
+    picked?.let { s ->
+        val current = AquariumActions.stockItems(stock)
+        CountDialog(
+            species = s,
+            preview = { count ->
+                if (a == null) emptyList() else {
+                    val before = Compatibility.analyze(a.volumeL, a.targetTemp, current).issues.map { it.title }.toSet()
+                    val merged = current.filter { it.species.id != s.id } +
+                        StockItem(s, count + (current.firstOrNull { it.species.id == s.id }?.count ?: 0))
+                    Compatibility.analyze(a.volumeL, a.targetTemp, merged).issues.filter { it.title !in before && s.id in it.speciesIds || (it.speciesIds.isEmpty() && it.title !in before) }
+                }
+            },
+            onDismiss = { picked = null },
+        ) { count ->
+            picked = null
+            scope.launch {
+                AquariumActions.addStock(aquariumId, s.id, count)
+                onDone()
+            }
+        }
+    }
+}
+
+/** Výběr počtu kusů + náhled, co přidání způsobí. */
+@Composable
+fun CountDialog(
+    species: Species,
+    preview: ((Int) -> List<Issue>)? = null,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    var count by remember { mutableIntStateOf(maxOf(species.school, 1)) }
+    val issues = remember(count) { preview?.invoke(count) ?: emptyList() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { SpeciesImage(species.id, Modifier.width(160.dp).height(100.dp).clip(RoundedCornerShape(12.dp))) },
+        title = { Text(species.cz) },
+        text = {
+            Column {
+                Text(species.latin, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    IconButton(onClick = { if (count > 1) count-- }) { Icon(Icons.Default.Remove, "Méně") }
+                    Text(pieces(count), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 12.dp))
+                    IconButton(onClick = { if (count < 999) count++ }) { Icon(Icons.Default.Add, "Více") }
+                }
+                if (species.school > 0) {
+                    Text("Doporučeno aspoň ${species.school} ks.", style = MaterialTheme.typography.bodySmall)
+                }
+                if (preview != null) {
+                    Spacer(Modifier.height(8.dp))
+                    if (issues.isEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LevelDot(Level.OK); Spacer(Modifier.width(8.dp))
+                            Text("S tvou osádkou se snese.", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    } else {
+                        issues.take(4).forEach { i ->
+                            Row(Modifier.padding(vertical = 3.dp)) {
+                                LevelDot(i.level, Modifier.padding(top = 5.dp)); Spacer(Modifier.width(8.dp))
+                                Text(i.title, style = MaterialTheme.typography.bodyMedium, color = i.level.color())
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(count) }) { Text("Přidat") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušit") } },
+    )
+}
