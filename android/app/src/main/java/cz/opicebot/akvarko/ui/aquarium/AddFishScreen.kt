@@ -1,5 +1,7 @@
 package cz.opicebot.akvarko.ui.aquarium
 
+import cz.opicebot.akvarko.i18n.tr
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,19 +82,19 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
     val results = remember(query) { AppGraph.species.search(query) }
 
     GlassPage(
-        title = "Přidat do: ${aquarium?.name ?: ""}",
+        title = tr("Přidat do: ", "Add to: ") + (aquarium?.name ?: ""),
         onBack = onDone,
         backIcon = Icons.AutoMirrored.Filled.ArrowBack,
     ) {
         SpeciesSearchField(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (results.isEmpty()) {
-            EmptyState("🔍", "Nic nenalezeno", "Zkus jiný název. Komunitní databáze s dalšími druhy přijde brzy.")
+            EmptyState(Icons.Rounded.SearchOff, tr("Nic nenalezeno", "Nothing found"), tr("Zkus jiný název – český, anglický nebo latinský.", "Try another name – English, Czech or Latin."))
         } else {
             LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(results, key = { it.id }) { s ->
                     val have = stock.firstOrNull { it.speciesId == s.id }?.count
                     SpeciesRow(s, onClick = { picked = s }) {
-                        if (have != null) Text("máš $have", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        if (have != null) Text(tr("máš $have", "you have $have"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -136,24 +138,24 @@ fun CountDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { SpeciesImage(species.id, Modifier.width(160.dp).height(100.dp).clip(RoundedCornerShape(12.dp))) },
-        title = { Text(species.cz) },
+        title = { Text(species.name) },
         text = {
             Column {
                 Text(species.latin, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    IconButton(onClick = { if (count > 1) count-- }) { Icon(Icons.Default.Remove, "Méně") }
+                    IconButton(onClick = { if (count > 1) count-- }) { Icon(Icons.Default.Remove, tr("Méně", "Fewer")) }
                     Text(pieces(count), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 12.dp))
-                    IconButton(onClick = { if (count < 999) count++ }) { Icon(Icons.Default.Add, "Více") }
+                    IconButton(onClick = { if (count < 999) count++ }) { Icon(Icons.Default.Add, tr("Více", "More")) }
                 }
                 if (species.school > 0) {
-                    Text("Doporučeno aspoň ${species.school} ks.", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Doporučeno aspoň ${species.school} ks.", "At least ${species.school} recommended."), style = MaterialTheme.typography.bodySmall)
                 }
                 if (preview != null) {
                     Spacer(Modifier.height(8.dp))
                     if (issues.isEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             LevelDot(Level.OK); Spacer(Modifier.width(8.dp))
-                            Text("S tvou osádkou se snese.", style = MaterialTheme.typography.bodyMedium)
+                            Text(tr("S tvou osádkou se snese.", "Gets along with your fish."), style = MaterialTheme.typography.bodyMedium)
                         }
                     } else {
                         issues.take(4).forEach { i ->
@@ -166,7 +168,7 @@ fun CountDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(count) }) { Text("Přidat") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušit") } },
+        confirmButton = { TextButton(onClick = { onConfirm(count) }) { Text(tr("Přidat", "Add")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Zrušit", "Cancel")) } },
     )
 }

@@ -1,5 +1,8 @@
 package cz.opicebot.akvarko.ui.species
 
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SetMeal
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -65,7 +68,7 @@ fun SpeciesImage(id: String, modifier: Modifier = Modifier, contentScale: Conten
         Image(b, contentDescription = null, modifier = modifier, contentScale = contentScale)
     } else {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-            Text("🐟", style = MaterialTheme.typography.titleLarge)
+            Icon(Icons.Rounded.SetMeal, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

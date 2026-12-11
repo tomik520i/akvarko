@@ -1,6 +1,8 @@
 package cz.opicebot.akvarko.compat
 
 import cz.opicebot.akvarko.data.Species
+import cz.opicebot.akvarko.i18n.num
+import cz.opicebot.akvarko.i18n.tr
 import kotlin.math.roundToInt
 
 enum class Level { OK, WARN, BAD }
@@ -45,22 +47,24 @@ object Compatibility {
             val needsWarm = all.maxBy { it.tMin }
             val needsCold = all.minBy { it.tMax }
             issues += Issue(
-                Level.BAD, "Nesedí teplota",
-                "${needsWarm.cz} potřebuje aspoň ${fmt(needsWarm.tMin)} °C, ale ${needsCold.cz} snese nejvýš ${fmt(needsCold.tMax)} °C.",
+                Level.BAD, tr("Nesedí teplota", "Temperature mismatch"),
+                tr("${needsWarm.name} potřebuje aspoň ${fmt(needsWarm.tMin)} °C, ale ${needsCold.name} snese nejvýš ${fmt(needsCold.tMax)} °C.",
+                    "${needsWarm.name} needs at least ${fmt(needsWarm.tMin)} °C, but ${needsCold.name} tolerates at most ${fmt(needsCold.tMax)} °C."),
                 setOf(needsWarm.id, needsCold.id),
             )
             tempRange = null
         } else {
             tempRange = tLo..tHi
             if (tHi - tLo < 1.0 && all.size > 1) {
-                issues += Issue(Level.WARN, "Úzké teplotní rozmezí", "Všem vyhovuje jen ${fmt(tLo)}–${fmt(tHi)} °C.", all.map { it.id }.toSet())
+                issues += Issue(Level.WARN, tr("Úzké teplotní rozmezí", "Narrow temperature range"), tr("Všem vyhovuje jen ${fmt(tLo)}–${fmt(tHi)} °C.", "Only ${fmt(tLo)}–${fmt(tHi)} °C suits everyone."), all.map { it.id }.toSet())
             }
             if (targetTemp != null) {
                 val outside = all.filter { targetTemp < it.tMin || targetTemp > it.tMax }
                 for (s in outside) {
                     issues += Issue(
-                        Level.WARN, "${s.cz}: teplota ${fmt(targetTemp)} °C mimo rozsah",
-                        "${s.cz} se daří při ${fmt(s.tMin)}–${fmt(s.tMax)} °C. Ideální teplota pro celou osádku je ${fmt(tLo)}–${fmt(tHi)} °C.",
+                        Level.WARN, tr("${s.name}: teplota ${fmt(targetTemp)} °C mimo rozsah", "${s.name}: ${fmt(targetTemp)} °C is out of range"),
+                        tr("${s.name} se daří při ${fmt(s.tMin)}–${fmt(s.tMax)} °C. Ideální teplota pro celou osádku je ${fmt(tLo)}–${fmt(tHi)} °C.",
+                            "${s.name} does well at ${fmt(s.tMin)}–${fmt(s.tMax)} °C. The ideal temperature for the whole tank is ${fmt(tLo)}–${fmt(tHi)} °C."),
                         setOf(s.id),
                     )
                 }
@@ -76,8 +80,8 @@ object Compatibility {
             val b = all.minBy { it.phMax }
             val gap = pLo - pHi
             issues += Issue(
-                if (gap > 0.5) Level.BAD else Level.WARN, "Nesedí pH",
-                "${a.cz} chce pH aspoň ${fmt(a.phMin)}, ${b.cz} nejvýš ${fmt(b.phMax)}.",
+                if (gap > 0.5) Level.BAD else Level.WARN, tr("Nesedí pH", "pH mismatch"),
+                tr("${a.name} chce pH aspoň ${fmt(a.phMin)}, ${b.name} nejvýš ${fmt(b.phMax)}.", "${a.name} wants pH of at least ${fmt(a.phMin)}, ${b.name} at most ${fmt(b.phMax)}."),
                 setOf(a.id, b.id),
             )
             phRange = null
@@ -91,8 +95,9 @@ object Compatibility {
                 if (prey.id == p.id || prey.isSnail) continue
                 if (prey.size < p.size * p.pred) {
                     issues += Issue(
-                        Level.BAD, "${p.cz} může sežrat: ${prey.cz}",
-                        "Dospělý jedinec (${fmt(p.size)} cm) loví živočichy menší než cca ${fmt(p.size * p.pred)} cm – ${prey.cz} má ${fmt(prey.size)} cm.",
+                        Level.BAD, tr("${p.name} může sežrat: ${prey.name}", "${p.name} may eat: ${prey.name}"),
+                        tr("Dospělý jedinec (${fmt(p.size)} cm) loví živočichy menší než cca ${fmt(p.size * p.pred)} cm – ${prey.name} má ${fmt(prey.size)} cm.",
+                            "An adult (${fmt(p.size)} cm) hunts animals smaller than about ${fmt(p.size * p.pred)} cm – ${prey.name} is ${fmt(prey.size)} cm."),
                         setOf(p.id, prey.id),
                     )
                 }
@@ -104,9 +109,9 @@ object Compatibility {
         if (shrimps.isNotEmpty()) {
             for (f in all.filter { it.isFish && it.shrimp > 0 && it.pred == 0.0 }) {
                 if (f.shrimp >= 2) {
-                    issues += Issue(Level.BAD, "${f.cz} loví krevetky", "Sežere i dospělé krevetky (${shrimps.joinToString { it.cz }}).", setOf(f.id) + shrimps.map { it.id })
+                    issues += Issue(Level.BAD, tr("${f.name} loví krevetky", "${f.name} hunts shrimp"), tr("Sežere i dospělé krevetky (${shrimps.joinToString { it.name }}).", "It eats even adult shrimp (${shrimps.joinToString { it.name }})."), setOf(f.id) + shrimps.map { it.id })
                 } else {
-                    issues += Issue(Level.WARN, "${f.cz} loví mladé krevetky", "Dospělé krevetky přežijí, ale mláďata budou mizet. Pomůže hodně rostlin a mechu.", setOf(f.id) + shrimps.map { it.id })
+                    issues += Issue(Level.WARN, tr("${f.name} loví mladé krevetky", "${f.name} hunts baby shrimp"), tr("Dospělé krevetky přežijí, ale mláďata budou mizet. Pomůže hodně rostlin a mechu.", "Adult shrimp survive, but the babies will disappear. Lots of plants and moss help."), setOf(f.id) + shrimps.map { it.id })
                 }
             }
         }
@@ -115,7 +120,7 @@ object Compatibility {
         val snails = all.filter { it.isSnail }
         if (snails.isNotEmpty()) {
             for (f in all.filter { it.snails }) {
-                issues += Issue(Level.WARN, "${f.cz} požírá šneky", "Šneci (${snails.joinToString { it.cz }}) pravděpodobně nepřežijí.", setOf(f.id) + snails.map { it.id })
+                issues += Issue(Level.WARN, tr("${f.name} požírá šneky", "${f.name} eats snails"), tr("Šneci (${snails.joinToString { it.name }}) pravděpodobně nepřežijí.", "The snails (${snails.joinToString { it.name }}) will probably not survive."), setOf(f.id) + snails.map { it.id })
             }
         }
 
@@ -124,8 +129,9 @@ object Compatibility {
             val fish = all.filter { it.isFish }
             if (fish.isNotEmpty()) {
                 issues += Issue(
-                    Level.BAD, "${a.cz} a ryby nejdou dohromady",
-                    "Ryby mu okusují jemné žábry a stresují ho, menší ryby naopak sám sežere. Axolotl patří do samostatného studeného akvária.",
+                    Level.BAD, tr("${a.name} a ryby nejdou dohromady", "${a.name} and fish don’t mix"),
+                    tr("Ryby mu okusují jemné žábry a stresují ho, menší ryby naopak sám sežere. Axolotl patří do samostatného studeného akvária.",
+                        "Fish nibble its delicate gills and stress it, and it eats smaller fish itself. An axolotl belongs in its own cold-water tank."),
                     setOf(a.id) + fish.map { it.id },
                 )
             }
@@ -134,7 +140,7 @@ object Compatibility {
         // --- okusovači ploutví
         for (n in all.filter { it.nip }) {
             for (v in all.filter { it.longFins && it.id != n.id }) {
-                issues += Issue(Level.WARN, "${n.cz} okusuje ploutve", "${v.cz} má dlouhé ploutve a bude terčem.", setOf(n.id, v.id))
+                issues += Issue(Level.WARN, tr("${n.name} okusuje ploutve", "${n.name} nips fins"), tr("${v.name} má dlouhé ploutve a bude terčem.", "${v.name} has long fins and will be a target."), setOf(n.id, v.id))
             }
         }
 
@@ -143,7 +149,7 @@ object Compatibility {
             for (v in all.filter { it.isFish && it.temper == "P" && it.id != a.id && it.size <= a.size }) {
                 val alreadyPrey = v.size < a.size * a.pred
                 if (!alreadyPrey) {
-                    issues += Issue(Level.WARN, "${a.cz} může šikanovat: ${v.cz}", "Agresivní / teritoriální druh s mírumilovnou rybou – hodně úkrytů a prostoru.", setOf(a.id, v.id))
+                    issues += Issue(Level.WARN, tr("${a.name} může šikanovat: ${v.name}", "${a.name} may bully: ${v.name}"), tr("Agresivní / teritoriální druh s mírumilovnou rybou – hodně úkrytů a prostoru.", "An aggressive / territorial species with a peaceful fish – give lots of hiding places and space."), setOf(a.id, v.id))
                 }
             }
         }
@@ -153,24 +159,26 @@ object Compatibility {
             val s = item.species
             if (s.school > 0 && item.count < s.school) {
                 issues += Issue(
-                    Level.WARN, "${s.cz}: malá skupina",
-                    if (s.isFish) "Je to hejnová ryba – máš ${item.count} ks, doporučeno aspoň ${s.school}." else "Doporučeno aspoň ${s.school} ks, máš ${item.count}.",
+                    Level.WARN, tr("${s.name}: malá skupina", "${s.name}: group too small"),
+                    if (s.isFish) tr("Je to hejnová ryba – máš ${item.count} ks, doporučeno aspoň ${s.school}.", "It’s a schooling fish – you have ${item.count}, at least ${s.school} recommended.")
+                    else tr("Doporučeno aspoň ${s.school} ks, máš ${item.count}.", "At least ${s.school} recommended, you have ${item.count}."),
                     setOf(s.id),
                 )
             }
             if (volumeL < s.vol) {
                 issues += Issue(
-                    if (volumeL < s.vol * 0.75) Level.BAD else Level.WARN, "${s.cz}: malé akvárium",
-                    "Potřebuje aspoň ${s.vol} l, akvárium má $volumeL l.",
+                    if (volumeL < s.vol * 0.75) Level.BAD else Level.WARN, tr("${s.name}: malé akvárium", "${s.name}: tank too small"),
+                    tr("Potřebuje aspoň ${s.vol} l, akvárium má $volumeL l.", "Needs at least ${s.vol} l, the tank has $volumeL l."),
                     setOf(s.id),
                 )
             }
             if (s.males && item.count > 1) {
                 val betta = s.id == "betta-splendens"
                 issues += Issue(
-                    if (betta) Level.BAD else Level.WARN, "${s.cz}: samci se perou",
-                    if (betta) "Pokud je mezi nimi víc než 1 samec, budou bojovat až do smrti. Samice jen ve větší skupině a velkém akváriu."
-                    else "Drž jen 1 samce na víc samic, nebo zajisti dost místa a úkrytů.",
+                    if (betta) Level.BAD else Level.WARN, tr("${s.name}: samci se perou", "${s.name}: males fight"),
+                    if (betta) tr("Pokud je mezi nimi víc než 1 samec, budou bojovat až do smrti. Samice jen ve větší skupině a velkém akváriu.",
+                        "With more than 1 male they will fight to the death. Females only in a larger group and a big tank.")
+                    else tr("Drž jen 1 samce na víc samic, nebo zajisti dost místa a úkrytů.", "Keep only 1 male per several females, or provide plenty of space and hiding places."),
                     setOf(s.id),
                 )
             }
@@ -180,9 +188,9 @@ object Compatibility {
         val cm = items.filter { it.species.isFish || it.species.isAmphibian }.sumOf { it.count * it.species.size }
         val load = if (volumeL > 0) (cm / (volumeL * 1.5) * 100).roundToInt() else 0
         if (load > 150) {
-            issues += Issue(Level.BAD, "Přerybněno (odhad $load %)", "Na $volumeL l je ryb hodně. Zvaž větší akvárium nebo menší osádku.", emptySet())
+            issues += Issue(Level.BAD, tr("Přerybněno (odhad $load %)", "Overstocked (est. $load %)"), tr("Na $volumeL l je ryb hodně. Zvaž větší akvárium nebo menší osádku.", "That’s a lot of fish for $volumeL l. Consider a bigger tank or fewer fish."), emptySet())
         } else if (load > 100) {
-            issues += Issue(Level.WARN, "Hodně ryb (odhad $load %)", "Akvárium je na hraně – silnější filtr a častější výměny vody.", emptySet())
+            issues += Issue(Level.WARN, tr("Hodně ryb (odhad $load %)", "Many fish (est. $load %)"), tr("Akvárium je na hraně – silnější filtr a častější výměny vody.", "The tank is at its limit – use a stronger filter and change water more often."), emptySet())
         }
 
         val sorted = issues.distinctBy { it.title }.sortedByDescending { it.level.ordinal }
@@ -190,7 +198,7 @@ object Compatibility {
         return Report(level, sorted, tempRange, phRange, load)
     }
 
-    /** Druhy, které jde přidat bez nového problému (🟢). */
+    /** Druhy, které jde přidat bez nového problému. */
     fun suggestions(volumeL: Int, targetTemp: Double?, stock: List<StockItem>, candidates: List<Species>, limit: Int = 20): List<Species> {
         val present = stock.map { it.species.id }.toSet()
         val base = analyze(volumeL, targetTemp, stock)
@@ -201,7 +209,7 @@ object Compatibility {
                 val r = analyze(volumeL, targetTemp, stock + StockItem(c, maxOf(c.school, 1)))
                 r.issues.none { it.title !in baseTitles }
             }
-            .sortedWith(compareBy<Species> { if (it.isFish) 0 else 1 }.thenBy { it.cz })
+            .sortedWith(compareBy<Species> { if (it.isFish) 0 else 1 }.thenBy { it.name })
             .take(limit)
             .toList()
     }
@@ -213,5 +221,5 @@ object Compatibility {
         return fish.maxOf { it.species.feed }.coerceIn(1, 3)
     }
 
-    fun fmt(d: Double): String = if (d % 1.0 == 0.0) d.toInt().toString() else String.format("%.1f", d).replace('.', ',')
+    fun fmt(d: Double): String = num(d)
 }

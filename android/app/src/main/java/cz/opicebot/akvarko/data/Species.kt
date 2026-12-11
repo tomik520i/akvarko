@@ -1,6 +1,8 @@
 package cz.opicebot.akvarko.data
 
 import android.content.Context
+import cz.opicebot.akvarko.i18n.AppLang
+import cz.opicebot.akvarko.i18n.tr
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.text.Normalizer
@@ -10,6 +12,7 @@ data class Species(
     val id: String,
     val latin: String,
     val cz: String,
+    val en: String = "",
     val aka: List<String> = emptyList(),
     val group: String,
     val kind: String = "fish",          // fish | shrimp | snail | amphibian (axolotl)
@@ -30,8 +33,17 @@ data class Species(
     val males: Boolean = false,         // samci mezi sebou agresivní
     val feed: Int = 2,                  // doporučené krmení za den
     val diet: String = "",
+    val dietEn: String = "",
     val note: String = "",
+    val noteEn: String = "",
 ) {
+    /** Název v jazyce appky. */
+    val name get() = if (AppLang.isEn && en.isNotBlank()) en else cz
+    /** Krátký název bez závorky („Krevetka červená (cherry)“ → „Krevetka červená“). */
+    val shortName get() = name.substringBefore(" (")
+    val dietText get() = if (AppLang.isEn && dietEn.isNotBlank()) dietEn else diet
+    val noteText get() = if (AppLang.isEn && noteEn.isNotBlank()) noteEn else note
+
     val isFish get() = kind == "fish"
     val isShrimp get() = kind == "shrimp"
     val isSnail get() = kind == "snail"
@@ -39,15 +51,15 @@ data class Species(
 
     val temperLabel
         get() = when (temper) {
-            "A" -> "agresivní / teritoriální"
-            "S" -> "polo-agresivní"
-            else -> "mírumilovná"
+            "A" -> tr("agresivní / teritoriální", "aggressive / territorial")
+            "S" -> tr("polo-agresivní", "semi-aggressive")
+            else -> tr("mírumilovná", "peaceful")
         }
     val layerLabel
         get() = when (layer) {
-            "H" -> "u hladiny"
-            "D" -> "u dna"
-            else -> "ve středu"
+            "H" -> tr("u hladiny", "top")
+            "D" -> tr("u dna", "bottom")
+            else -> tr("ve středu", "middle")
         }
 }
 
@@ -63,7 +75,7 @@ class SpeciesRepository(context: Context) {
     private val byId: Map<String, Species> by lazy { all.associateBy { it.id } }
 
     private val searchIndex: Map<String, String> by lazy {
-        all.associate { s -> s.id to normalize((listOf(s.cz, s.latin) + s.aka).joinToString(" | ")) }
+        all.associate { s -> s.id to normalize((listOf(s.cz, s.en, s.latin) + s.aka).filter { it.isNotBlank() }.joinToString(" | ")) }
     }
 
     operator fun get(id: String): Species? = byId[id]
@@ -89,7 +101,7 @@ class SpeciesRepository(context: Context) {
             }
             s to score
         }
-        return scored.sortedWith(compareByDescending<Pair<Species, Int>> { it.second }.thenBy { it.first.cz }).map { it.first }
+        return scored.sortedWith(compareByDescending<Pair<Species, Int>> { it.second }.thenBy { it.first.name }).map { it.first }
     }
 
     companion object {

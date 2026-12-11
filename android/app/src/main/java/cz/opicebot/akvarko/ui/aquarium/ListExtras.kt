@@ -1,5 +1,12 @@
 package cz.opicebot.akvarko.ui.aquarium
 
+import cz.opicebot.akvarko.ui.IconLine
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Download
+import cz.opicebot.akvarko.i18n.plural
+import cz.opicebot.akvarko.i18n.tr
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -44,7 +51,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-// ---------------------------------------------------------------- série krmení 🔥
+// ---------------------------------------------------------------- série krmení
 
 /** Kolik dní po sobě bylo nakrmeno. Dnešek se počítá, ale série se nepřeruší, dokud den neskončí. */
 internal fun feedStreak(fedAt: List<Long>, today: LocalDate = LocalDate.now()): Int {
@@ -56,11 +63,7 @@ internal fun feedStreak(fedAt: List<Long>, today: LocalDate = LocalDate.now()): 
     return n
 }
 
-internal fun daysCz(n: Int) = when {
-    n == 1 -> "den"
-    n in 2..4 -> "dny"
-    else -> "dní"
-}
+internal fun daysCz(n: Int) = plural(n, "den", "dny", "dní", "day", "days")
 
 internal val STREAK_MILESTONES = setOf(3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365)
 
@@ -84,9 +87,9 @@ internal fun NotificationsOffBanner(onChanged: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light, tint = Color(0x40FFB74D)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("🔕 Připomínky krmení teď nepřijdou", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                IconLine(Icons.Rounded.NotificationsOff, tr("Připomínky krmení teď nepřijdou", "Feeding reminders won’t arrive now"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    "Notifikace pro Akvárko jsou vypnuté. Zapni je, ať rybky nehladoví.",
+                    tr("Notifikace pro Akvárko jsou vypnuté. Zapni je, ať rybky nehladoví.", "Notifications for Akvárko are off. Turn them on so your fish don’t go hungry."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -101,7 +104,7 @@ internal fun NotificationsOffBanner(onChanged: () -> Unit) {
                 tint = MaterialTheme.colorScheme.primary,
                 height = 44.dp,
                 horizontalPadding = 14.dp,
-            ) { Text("Zapnout", style = MaterialTheme.typography.labelLarge) }
+            ) { Text(tr("Zapnout", "Turn on"), style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -156,24 +159,24 @@ internal fun UpdateDialog(v: VersionInfo, onDismiss: () -> Unit) {
     val context = LocalContext.current
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("🆕 Akvárko ${v.versionName}") },
+        title = { IconLine(Icons.Rounded.NewReleases, "Akvárko ${v.versionName}", style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column {
                 Text(
                     listOfNotNull(
-                        "Máš ${BuildConfig.VERSION_NAME}",
-                        v.date.ifBlank { null }?.let { "vydáno $it" },
+                        tr("Máš ${BuildConfig.VERSION_NAME}", "You have ${BuildConfig.VERSION_NAME}"),
+                        v.date.ifBlank { null }?.let { tr("vydáno $it", "released $it") },
                         if (v.sizeMb > 0) "${v.sizeMb} MB" else null,
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (v.changelog.isNotEmpty()) {
-                    Text("Co je nového:", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                    v.changelog.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
+                if (v.notes.isNotEmpty()) {
+                    Text(tr("Co je nového:", "What’s new:"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    v.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
                 }
                 Text(
-                    "Po stažení soubor otevři a potvrď instalaci – aktualizace se nainstaluje přes starou verzi, akvária zůstanou.",
+                    tr("Po stažení soubor otevři a potvrď instalaci – aktualizace se nainstaluje přes starou verzi, akvária zůstanou.", "After downloading, open the file and confirm the install – the update installs over the old version and your aquariums stay."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
@@ -181,12 +184,12 @@ internal fun UpdateDialog(v: VersionInfo, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = { openLink(context, downloadUrl(v)); onDismiss() }) { Text("⬇ Stáhnout") }
+            androidx.compose.material3.TextButton(onClick = { openLink(context, downloadUrl(v)); onDismiss() }) { IconLine(Icons.Rounded.Download, tr("Stáhnout", "Download"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
         },
         dismissButton = {
             Row {
-                androidx.compose.material3.TextButton(onClick = { openLink(context, BuildConfig.WEB_BASE + "stazeni#stahnout"); onDismiss() }) { Text("Návod") }
-                androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Později") }
+                androidx.compose.material3.TextButton(onClick = { openLink(context, BuildConfig.WEB_BASE + "stazeni#stahnout"); onDismiss() }) { Text(tr("Návod", "Guide")) }
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("Později", "Later")) }
             }
         },
     )
@@ -199,8 +202,8 @@ internal fun UpdateBanner(v: VersionInfo) {
     GlassCard(Modifier.fillMaxWidth(), onClick = { showDialog = true }, style = GlassStyle.Light, tint = Color(0x3329B6F6)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("🆕 Je venku Akvárko ${v.versionName}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                v.changelog.firstOrNull()?.let {
+                IconLine(Icons.Rounded.NewReleases, tr("Je venku Akvárko ${v.versionName}", "Akvárko ${v.versionName} is out"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                v.notes.firstOrNull()?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }
             }
@@ -210,7 +213,7 @@ internal fun UpdateBanner(v: VersionInfo) {
                 tint = MaterialTheme.colorScheme.primary,
                 height = 44.dp,
                 horizontalPadding = 14.dp,
-            ) { Text("Stáhnout", style = MaterialTheme.typography.labelLarge) }
+            ) { Text(tr("Stáhnout", "Download"), style = MaterialTheme.typography.labelLarge) }
         }
     }
 }

@@ -106,3 +106,87 @@ CREATE TABLE IF NOT EXISTS idea_comments (
     CONSTRAINT fk_comments_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_comments_admin FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------- 0.2.0
+-- jazyk účtu a souhlasy se sdílením
+ALTER TABLE users ADD COLUMN IF NOT EXISTS lang CHAR(2) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS share_stats TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS web_sync TINYINT(1) NOT NULL DEFAULT 0;
+
+-- akvária, která uživatel v appce sám nasdílel (přehled na webu / anonymní komunitní statistiky)
+CREATE TABLE IF NOT EXISTS user_aquariums (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT UNSIGNED NOT NULL,
+    local_id      INT UNSIGNED NOT NULL,
+    name          VARCHAR(60)  NOT NULL,
+    volume_l      SMALLINT UNSIGNED NOT NULL,
+    water_type    ENUM('TROPICAL','COLD') NOT NULL DEFAULT 'TROPICAL',
+    target_temp   DECIMAL(4,1) NULL,
+    level         ENUM('OK','WARN','BAD') NULL,
+    streak_days   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    last_fed_at   DATETIME     NULL,
+    feeds_30d     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    updated_at    DATETIME     NOT NULL,
+    UNIQUE KEY uq_user_local (user_id, local_id),
+    CONSTRAINT fk_ua_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_stock (
+    aquarium_id   INT UNSIGNED NOT NULL,
+    species_id    VARCHAR(64)  NOT NULL,
+    count         SMALLINT UNSIGNED NOT NULL,
+    PRIMARY KEY (aquarium_id, species_id),
+    KEY idx_species (species_id),
+    CONSTRAINT fk_us_aq FOREIGN KEY (aquarium_id) REFERENCES user_aquariums(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- zkušenost se soužitím dvou druhů (species_a < species_b): 1 v pohodě, 0 občas potíže, -1 špatná
+CREATE TABLE IF NOT EXISTS pair_ratings (
+    user_id       INT UNSIGNED NOT NULL,
+    species_a     VARCHAR(64)  NOT NULL,
+    species_b     VARCHAR(64)  NOT NULL,
+    rating        TINYINT      NOT NULL,
+    updated_at    DATETIME     NOT NULL,
+    PRIMARY KEY (user_id, species_a, species_b),
+    KEY idx_pair (species_a, species_b),
+    CONSTRAINT fk_pr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- jak se druh u lidí chová (klidný / občas agresivní / agresivní)
+CREATE TABLE IF NOT EXISTS species_temper_votes (
+    user_id       INT UNSIGNED NOT NULL,
+    species_id    VARCHAR(64)  NOT NULL,
+    temper        ENUM('calm','semi','aggressive') NOT NULL,
+    updated_at    DATETIME     NOT NULL,
+    PRIMARY KEY (user_id, species_id),
+    KEY idx_species (species_id),
+    CONSTRAINT fk_tv_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- přihlášení na web přes appku: kód z webu potvrzený v appce, nebo jednorázový odkaz z appky
+CREATE TABLE IF NOT EXISTS web_login_codes (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    code_hash     CHAR(64)     NOT NULL UNIQUE,
+    kind          ENUM('code','link') NOT NULL,
+    browser_hash  CHAR(64)     NULL,
+    browser_info  VARCHAR(120) NULL,
+    country       CHAR(2)      NULL,
+    user_id       INT UNSIGNED NULL,
+    created_at    DATETIME     NOT NULL,
+    expires_at    DATETIME     NOT NULL,
+    used_at       DATETIME     NULL,
+    KEY idx_expires (expires_at),
+    CONSTRAINT fk_wlc_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS web_sessions (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    token_hash    CHAR(64)     NOT NULL UNIQUE,
+    user_id       INT UNSIGNED NOT NULL,
+    browser_info  VARCHAR(120) NULL,
+    created_at    DATETIME     NOT NULL,
+    last_seen_at  DATETIME     NOT NULL,
+    expires_at    DATETIME     NOT NULL,
+    KEY idx_user (user_id),
+    CONSTRAINT fk_ws_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

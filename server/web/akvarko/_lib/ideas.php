@@ -3,15 +3,20 @@ declare(strict_types=1);
 
 // Komunitní fórum „Nápady na vylepšení“ – společné funkce pro API i web.
 
+// stav => [česky, anglicky, ikona Font Awesome]
 const AKV_IDEA_STATUS = [
-    'new'      => ['Nový', '🆕'],
-    'planned'  => ['Plánujeme', '📋'],
-    'progress' => ['Dělám na tom', '🛠️'],
-    'done'     => ['Hotovo', '✅'],
-    'declined' => ['Zamítnuto', '🚫'],
+    'new'      => ['Nový', 'New', 'seedling'],
+    'planned'  => ['Plánujeme', 'Planned', 'clipboard-list'],
+    'progress' => ['Dělám na tom', 'In progress', 'screwdriver-wrench'],
+    'done'     => ['Hotovo', 'Done', 'circle-check'],
+    'declined' => ['Zamítnuto', 'Declined', 'ban'],
 ];
 
-const AKV_IDEA_SORTS = ['top' => 'Nejlajkovanější', 'new' => 'Nejnovější', 'active' => 'Živé diskuze'];
+const AKV_IDEA_SORTS = [
+    'top'    => ['Nejlajkovanější', 'Most liked', 'fire'],
+    'new'    => ['Nejnovější', 'Newest', 'clock'],
+    'active' => ['Živé diskuze', 'Active', 'comments'],
+];
 
 /** Seznam nápadů. $status: open | all | new | planned | progress | done | declined */
 function akv_ideas_list(PDO $db, string $sort, string $status, string $q, bool $withHidden, int $limit = 50, int $offset = 0): array
@@ -89,6 +94,15 @@ function akv_idea_recount(PDO $db, int $ideaId): void
 
 function akv_idea_status_label(string $status): string
 {
-    [$label, $emoji] = AKV_IDEA_STATUS[$status] ?? ['?', ''];
-    return "$emoji $label";
+    [$cs, $en] = AKV_IDEA_STATUS[$status] ?? ['?', '?'];
+    return t($cs, $en);
+}
+
+/** Systémový komentář se ukládá jako značka (např. „status:planned“) a překládá se až při zobrazení. */
+function akv_idea_system_text(string $body): string
+{
+    if (preg_match('/^status:([a-z]+)$/', $body, $m)) {
+        return t('Stav změněn na: ', 'Status changed to: ') . akv_idea_status_label($m[1]);
+    }
+    return $body;
 }

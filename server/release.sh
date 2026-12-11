@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Vydání nové verze appky ke stažení na webu.
 #   1) zvyš versionCode/versionName v android/app/build.gradle.kts
-#   2) napiš změny do server/release-notes.txt (co řádek, to bod)
+#   2) napiš změny do server/release-notes.txt (co řádek, to bod) a anglicky do server/release-notes.en.txt
 #   3) bash server/release.sh   (sestaví podepsané APK a nahraje ho na server)
 set -euo pipefail
 
@@ -26,14 +26,15 @@ FILE="akvarko-$NAME.apk"
 SHA=$(sha256sum "$APK" | cut -d' ' -f1)
 SIZE=$(python -c "import os,sys;print(round(os.path.getsize(sys.argv[1])/1048576,1))" "$APK")
 DATE=$(date +%-d.\ %-m.\ %Y)
-JSON=$(python - "$CODE" "$NAME" "$FILE" "$DATE" "$SIZE" "$SHA" "$DIR/release-notes.txt" <<'PY'
-import json, sys
-code, name, file, date, size, sha, notes = sys.argv[1:8]
-lines = [l.strip() for l in open(notes, encoding="utf-8") if l.strip()]
+JSON=$(python - "$CODE" "$NAME" "$FILE" "$DATE" "$SIZE" "$SHA" "$DIR/release-notes.txt" "$DIR/release-notes.en.txt" <<'PY'
+import json, os, sys
+code, name, file, date, size, sha, notes, notes_en = sys.argv[1:9]
+read = lambda p: [l.strip() for l in open(p, encoding="utf-8") if l.strip()] if os.path.exists(p) else []
 print(json.dumps({
     "versionCode": int(code), "versionName": name,
     "apk": "https://opicebot.cz/akvarko/download/" + file,
-    "date": date, "sizeMb": float(size), "sha256": sha, "changelog": lines,
+    "date": date, "sizeMb": float(size), "sha256": sha,
+    "changelog": read(notes), "changelogEn": read(notes_en),
 }, ensure_ascii=True, indent=1))
 PY
 )

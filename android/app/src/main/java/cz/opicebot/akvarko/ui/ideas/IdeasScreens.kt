@@ -1,5 +1,18 @@
 package cz.opicebot.akvarko.ui.ideas
 
+import cz.opicebot.akvarko.i18n.tr
+import cz.opicebot.akvarko.ui.IconLine
+import cz.opicebot.akvarko.ui.WarnColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.automirrored.rounded.EventNote
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Lightbulb
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -100,20 +113,28 @@ import java.time.Instant
 
 // ---------------------------------------------------------------- společné
 
+private class IdeaStatus(val key: String, val icon: ImageVector, private val cs: String, private val en: String) {
+    val label: String get() = tr(cs, en)
+}
+
 private val IDEA_STATUS = listOf(
-    Triple("new", "🆕", "Nový"),
-    Triple("planned", "📋", "Plánujeme"),
-    Triple("progress", "🛠️", "Dělám na tom"),
-    Triple("done", "✅", "Hotovo"),
-    Triple("declined", "🚫", "Zamítnuto"),
+    IdeaStatus("new", Icons.Rounded.Spa, "Nový", "New"),
+    IdeaStatus("planned", Icons.AutoMirrored.Rounded.EventNote, "Plánujeme", "Planned"),
+    IdeaStatus("progress", Icons.Rounded.Build, "Dělám na tom", "In progress"),
+    IdeaStatus("done", Icons.Rounded.CheckCircle, "Hotovo", "Done"),
+    IdeaStatus("declined", Icons.Rounded.Block, "Zamítnuto", "Declined"),
 )
 
-private val SORTS = listOf("top" to "🔥 Top", "new" to "🆕 Nové", "active" to "💬 Živé")
+private val SORTS
+    get() = listOf("top" to tr("Top", "Top"), "new" to tr("Nové", "New"), "active" to tr("Živé", "Active"))
 
-private val FILTERS = listOf(
-    "open" to "Otevřené", "planned" to "📋 Plánujeme", "progress" to "🛠️ Dělám na tom",
-    "done" to "✅ Hotovo", "declined" to "🚫 Zamítnuté", "all" to "Všechny",
-)
+private val FILTERS
+    get() = listOf(
+        "open" to tr("Otevřené", "Open"), "planned" to tr("Plánujeme", "Planned"), "progress" to tr("Dělám na tom", "In progress"),
+        "done" to tr("Hotovo", "Done"), "declined" to tr("Zamítnuté", "Declined"), "all" to tr("Všechny", "All"),
+    )
+
+private fun filterIcon(k: String): ImageVector? = IDEA_STATUS.firstOrNull { it.key == k }?.icon
 
 private val HEART = Color(0xFFE91E63)
 
@@ -130,18 +151,19 @@ private fun ago(iso: String?): String =
 
 @Composable
 private fun StatusChip(status: String) {
-    val (_, emoji, label) = IDEA_STATUS.firstOrNull { it.first == status } ?: IDEA_STATUS[0]
+    val st = IDEA_STATUS.firstOrNull { it.key == status } ?: IDEA_STATUS[0]
     val c = statusColor(status)
-    Text(
-        "$emoji $label",
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        modifier = Modifier
+    Row(
+        Modifier
             .background(c.copy(alpha = 0.18f), CircleShape)
             .border(1.dp, c.copy(alpha = 0.6f), CircleShape)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    )
+            .padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(st.icon, null, Modifier.size(14.dp), tint = c)
+        Spacer(Modifier.width(4.dp))
+        Text(st.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
 }
 
 /** Srdíčko s počtem lajků – při ťuknutí poskočí. */
@@ -167,7 +189,7 @@ private fun VoteButton(votes: Int, voted: Boolean, big: Boolean = false, onClick
                     onClick()
                 } else Modifier,
             )
-            .semantics { contentDescription = if (voted) "Odebrat lajk, $votes lajků" else "Dát lajk, $votes lajků" },
+            .semantics { contentDescription = (if (voted) tr("Odebrat lajk", "Remove like") else tr("Dát lajk", "Like")) + ", $votes" },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -197,13 +219,15 @@ private fun IdeaCard(idea: Idea, onOpen: () -> Unit, onVote: (() -> Unit)?) {
                 }
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusChip(idea.status)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Rounded.ChatBubbleOutline, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "  💬 ${idea.comments} · ${idea.author}${if (idea.mine) " (ty)" else ""} · ${ago(idea.createdAt)}",
+                        " ${idea.comments} · ${idea.author}${if (idea.mine) tr(" (ty)", " (you)") else ""} · ${ago(idea.createdAt)}",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (idea.hidden) Text("🙈 skryto – vidíš jen jako admin", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                if (idea.hidden) Text(tr("skryto – vidíš jen jako admin", "hidden – only you as admin can see it"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -216,9 +240,9 @@ private fun LoadingBox() = Box(Modifier.fillMaxWidth().padding(32.dp), contentAl
 private fun ErrorCard(error: String, onRetry: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
         Column(Modifier.padding(16.dp)) {
-            Text("⚠️ $error", style = MaterialTheme.typography.bodyMedium)
+            IconLine(Icons.Rounded.Warning, error, style = MaterialTheme.typography.bodyMedium, tint = WarnColor)
             Spacer(Modifier.height(10.dp))
-            GlassButton(onClick = onRetry, tint = MaterialTheme.colorScheme.primary) { Text("Zkusit znovu") }
+            GlassButton(onClick = onRetry, tint = MaterialTheme.colorScheme.primary) { Text(tr("Zkusit znovu", "Try again")) }
         }
     }
 }
@@ -273,6 +297,7 @@ fun IdeasPane(refreshKey: Int, onOpen: (Long) -> Unit) {
                     selected = filter == k,
                     onClick = { filter = k },
                     label = { Text(label) },
+                    leadingIcon = filterIcon(k)?.let { ic -> { Icon(ic, null, Modifier.size(16.dp), tint = OnOcean) } },
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = Color.White.copy(alpha = 0.10f),
                         labelColor = OnOcean,
@@ -298,8 +323,8 @@ fun IdeasPane(refreshKey: Int, onOpen: (Long) -> Unit) {
                 list.isEmpty() -> item {
                     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
                         Text(
-                            if (filter == "open" || filter == "all") "Zatím tu žádný nápad není – buď první! 💡\nCo by Akvárko mělo umět?"
-                            else "V tomhle stavu zatím nic není.",
+                            if (filter == "open" || filter == "all") tr("Zatím tu žádný nápad není – buď první!\nCo by Akvárko mělo umět?", "No ideas here yet – be the first!\nWhat should Akvárko be able to do?")
+                            else tr("V tomhle stavu zatím nic není.", "Nothing in this state yet."),
                             Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -307,7 +332,7 @@ fun IdeasPane(refreshKey: Int, onOpen: (Long) -> Unit) {
                 else -> {
                     item {
                         Text(
-                            "Co má nejvíc ❤️, to přijde na řadu dřív. Lajkuj, komentuj, přidávej!",
+                            tr("Co má nejvíc lajků, to přijde na řadu dřív. Lajkuj, komentuj, přidávej!", "The most liked ideas come first. Like, comment, add!"),
                             style = MaterialTheme.typography.labelMedium, color = OnOceanMuted,
                             modifier = Modifier.padding(start = 6.dp),
                         )
@@ -355,15 +380,15 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
 
     val idea = detail?.idea
     GlassPage(
-        title = "Nápad",
+        title = tr("Nápad", "Idea"),
         onBack = onBack,
         backIcon = Icons.AutoMirrored.Filled.ArrowBack,
         actions = {
             if (idea != null && (idea.mine || isAdmin)) {
-                GlassIconButton(Icons.Default.Delete, "Smazat nápad", {
-                    confirm = "Smazat nápad „${idea.title}“ i s lajky a komentáři?" to suspend {
+                GlassIconButton(Icons.Default.Delete, tr("Smazat nápad", "Delete idea"), {
+                    confirm = tr("Smazat nápad „${idea.title}“ i s lajky a komentáři?", "Delete the idea “${idea.title}” with its likes and comments?") to suspend {
                         api.deleteIdea(idea.id)
-                        Toast.makeText(context, "Nápad smazán", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, tr("Nápad smazán", "Idea deleted"), Toast.LENGTH_SHORT).show()
                         onBack()
                     }
                 })
@@ -393,14 +418,14 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
                             }
                         }
                         if (isAdmin) item { AdminIdeaPanel(d.idea) { st, note, hidden -> act { detail = api.adminUpdateIdea(d.idea.id, st, note, hidden) } } }
-                        item { OceanSectionTitle("💬 Komentáře (${d.idea.comments})") }
+                        item { OceanSectionTitle(tr("Komentáře", "Comments") + " (${d.idea.comments})") }
                         if (d.comments.isEmpty()) {
-                            item { Text("Zatím bez komentářů – napiš první 🙂", color = OnOceanMuted, modifier = Modifier.padding(start = 6.dp)) }
+                            item { Text(tr("Zatím bez komentářů – napiš první.", "No comments yet – write the first one."), color = OnOceanMuted, modifier = Modifier.padding(start = 6.dp)) }
                         }
                         items(d.comments, key = { it.id }) { c ->
                             CommentItem(
                                 c, isAdmin,
-                                onDelete = { confirm = "Smazat komentář?" to suspend { detail = api.deleteComment(c.id) } },
+                                onDelete = { confirm = tr("Smazat komentář?", "Delete comment?") to suspend { detail = api.deleteComment(c.id) } },
                                 onHide = { act { detail = api.adminHideComment(c.id, !c.hidden) } },
                             )
                         }
@@ -416,7 +441,7 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             text, { text = it.take(1500) }, Modifier.weight(1f),
-                            placeholder = { Text(if (isAdmin) "Komentář jako 👑 Admin…" else "Napiš komentář…") },
+                            placeholder = { Text(if (isAdmin) tr("Komentář jako Admin…", "Comment as Admin…") else tr("Napiš komentář…", "Write a comment…")) },
                             maxLines = 5,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
@@ -437,7 +462,7 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
                                 }
                             },
                         ) {
-                            if (sending) CircularProgressIndicator(Modifier.size(22.dp)) else Icon(Icons.AutoMirrored.Filled.Send, "Odeslat komentář")
+                            if (sending) CircularProgressIndicator(Modifier.size(22.dp)) else Icon(Icons.AutoMirrored.Filled.Send, tr("Odeslat komentář", "Send comment"))
                         }
                     }
                 }
@@ -448,10 +473,10 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
     confirm?.let { (msg, action) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Opravdu?") },
+            title = { Text(tr("Opravdu?", "Are you sure?")) },
             text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { confirm = null; act(action) }) { Text("Smazat") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Zrušit") } },
+            confirmButton = { TextButton(onClick = { confirm = null; act(action) }) { Text(tr("Smazat", "Delete")) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("Zrušit", "Cancel")) } },
         )
     }
 }
@@ -468,7 +493,7 @@ private fun IdeaHeader(idea: Idea, onVote: () -> Unit) {
                     Spacer(Modifier.height(6.dp))
                     StatusChip(idea.status)
                     Text(
-                        "${idea.author}${if (idea.mine) " (ty)" else ""} · ${ago(idea.createdAt)}",
+                        "${idea.author}${if (idea.mine) tr(" (ty)", " (you)") else ""} · ${ago(idea.createdAt)}",
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -481,12 +506,12 @@ private fun IdeaHeader(idea: Idea, onVote: () -> Unit) {
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .padding(12.dp),
                 ) {
-                    Text("👑 Poznámka admina", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    IconLine(Icons.Rounded.Shield, tr("Poznámka admina", "Admin note"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, tint = MaterialTheme.colorScheme.primary)
                     Text(note, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             if (idea.hidden) {
-                Text("🙈 Nápad je skrytý – vidíš ho jen jako admin.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp))
+                Text(tr("Nápad je skrytý – vidíš ho jen jako admin.", "This idea is hidden – only you as admin can see it."), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp))
             }
         }
     }
@@ -498,19 +523,19 @@ private fun AdminIdeaPanel(idea: Idea, onUpdate: (status: String?, note: String?
     var note by rememberSaveable(idea.id) { mutableStateOf(idea.adminNote ?: "") }
     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light, tint = Color(0x22FFC107)) {
         Column(Modifier.padding(14.dp)) {
-            Text("👑 Správa nápadu", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            IconLine(Icons.Rounded.Shield, tr("Správa nápadu", "Manage idea"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                IDEA_STATUS.forEach { (k, e, l) ->
-                    FilterChip(idea.status == k, { if (idea.status != k) onUpdate(k, null, null) }, label = { Text("$e $l") })
+                IDEA_STATUS.forEach { st ->
+                    FilterChip(idea.status == st.key, { if (idea.status != st.key) onUpdate(st.key, null, null) }, label = { Text(st.label) }, leadingIcon = { Icon(st.icon, null, Modifier.size(16.dp)) })
                 }
             }
             OutlinedTextField(
                 note, { note = it.take(500) }, Modifier.fillMaxWidth().padding(top = 4.dp),
-                label = { Text("Poznámka pro komunitu") }, maxLines = 4,
+                label = { Text(tr("Poznámka pro komunitu", "Note for the community")) }, maxLines = 4,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
-                GlassButton(onClick = { onUpdate(null, note.trim(), null) }, tint = MaterialTheme.colorScheme.primary, height = 44.dp) { Text("Uložit poznámku") }
-                OutlinedButton(onClick = { onUpdate(null, null, !idea.hidden) }) { Text(if (idea.hidden) "Zobrazit" else "🙈 Skrýt") }
+                GlassButton(onClick = { onUpdate(null, note.trim(), null) }, tint = MaterialTheme.colorScheme.primary, height = 44.dp) { Text(tr("Uložit poznámku", "Save note")) }
+                OutlinedButton(onClick = { onUpdate(null, null, !idea.hidden) }) { Text(if (idea.hidden) tr("Zobrazit", "Show") else tr("Skrýt", "Hide")) }
             }
         }
     }
@@ -534,18 +559,18 @@ private fun CommentItem(c: IdeaComment, isAdmin: Boolean, onDelete: () -> Unit, 
         Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (c.isAdmin) "👑 Admin" else c.author + if (c.mine) " (ty)" else "",
+                    if (c.isAdmin) "Admin" else c.author + if (c.mine) tr(" (ty)", " (you)") else "",
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                     color = if (c.isAdmin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    " · ${ago(c.createdAt)}" + if (c.hidden) " · skryto" else "",
+                    " · ${ago(c.createdAt)}" + if (c.hidden) tr(" · skryto", " · hidden") else "",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                if (isAdmin && !c.isAdmin) TextButton(onClick = onHide) { Text(if (c.hidden) "Zobrazit" else "Skrýt", style = MaterialTheme.typography.labelSmall) }
+                if (isAdmin && !c.isAdmin) TextButton(onClick = onHide) { Text(if (c.hidden) tr("Zobrazit", "Show") else tr("Skrýt", "Hide"), style = MaterialTheme.typography.labelSmall) }
                 if (c.mine || isAdmin) {
-                    IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) { Icon(Icons.Outlined.Delete, "Smazat komentář", Modifier.size(18.dp)) }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) { Icon(Icons.Outlined.Delete, tr("Smazat komentář", "Delete comment"), Modifier.size(18.dp)) }
                 } else {
                     Spacer(Modifier.height(40.dp))
                 }
@@ -579,7 +604,7 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
         similar = runCatching { api.ideas("top", "all", t) }.getOrDefault(emptyList()).take(3)
     }
 
-    GlassPage(title = "Nový nápad", onBack = onBack, backIcon = Icons.AutoMirrored.Filled.ArrowBack) {
+    GlassPage(title = tr("Nový nápad", "New idea"), onBack = onBack, backIcon = Icons.AutoMirrored.Filled.ArrowBack) {
         LazyColumn(
             Modifier.fillMaxSize().imePadding(),
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp),
@@ -588,8 +613,12 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
             item {
                 GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
                     Text(
-                        "💡 Co by Akvárko mělo umět? Napiš krátký výstižný nadpis – ostatní ho pak snáz najdou a lajknou. " +
-                            "Co má nejvíc ❤️, přijde na řadu dřív.",
+                        tr(
+                            "Co by Akvárko mělo umět? Napiš krátký výstižný nadpis – ostatní ho pak snáz najdou a lajknou. " +
+                                "Co má nejvíc lajků, přijde na řadu dřív.",
+                            "What should Akvárko be able to do? Write a short, clear title – others will find and like it more easily. " +
+                                "The most liked ideas come first.",
+                        ),
                         Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -599,16 +628,16 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
                     Column(Modifier.padding(16.dp)) {
                         OutlinedTextField(
                             title, { title = it.replace("\n", " ").take(100) }, Modifier.fillMaxWidth(),
-                            label = { Text("Nadpis") },
-                            placeholder = { Text("např. Připomínka výměny vody") },
+                            label = { Text(tr("Nadpis", "Title")) },
+                            placeholder = { Text(tr("např. Připomínka výměny vody", "e.g. Water change reminder")) },
                             singleLine = true,
                             supportingText = { Text("${title.length}/100") },
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
                         OutlinedTextField(
                             body, { body = it.take(2000) }, Modifier.fillMaxWidth().padding(top = 4.dp),
-                            label = { Text("Popis (nepovinné)") },
-                            placeholder = { Text("Jak by to mělo fungovat a proč by se to hodilo…") },
+                            label = { Text(tr("Popis (nepovinné)", "Description (optional)")) },
+                            placeholder = { Text(tr("Jak by to mělo fungovat a proč by se to hodilo…", "How should it work and why would it help…")) },
                             minLines = 4, maxLines = 10,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
@@ -616,7 +645,7 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
                 }
             }
             if (similar.isNotEmpty()) {
-                item { OceanSectionTitle("Podobné nápady – možná stačí lajk 👍") }
+                item { OceanSectionTitle(tr("Podobné nápady – možná stačí lajk", "Similar ideas – maybe a like is enough")) }
                 items(similar, key = { it.id }) { idea -> IdeaCard(idea, onOpen = { onOpenIdea(idea.id) }, onVote = null) }
             }
             item {
@@ -626,7 +655,7 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
                         scope.launch {
                             try {
                                 val d = api.createIdea(title.trim(), body.trim())
-                                Toast.makeText(context, "Díky! Nápad je venku 💡", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, tr("Díky! Nápad je venku.", "Thanks! Your idea is out."), Toast.LENGTH_SHORT).show()
                                 onOpenIdea(d.idea.id)
                             } catch (e: ApiException) {
                                 Toast.makeText(context, e.friendly(), Toast.LENGTH_LONG).show()
@@ -642,7 +671,10 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
                     enabled = valid && !sending,
                     tint = MaterialTheme.colorScheme.primary,
                     height = 56.dp,
-                ) { Text(if (sending) "Odesílám…" else "💡 Přidat nápad", fontWeight = FontWeight.SemiBold) }
+                ) {
+                    if (!sending) { Icon(Icons.Rounded.Lightbulb, null); Spacer(Modifier.width(6.dp)) }
+                    Text(if (sending) tr("Odesílám…", "Sending…") else tr("Přidat nápad", "Add idea"), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }

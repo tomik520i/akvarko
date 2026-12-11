@@ -1,5 +1,6 @@
 package cz.opicebot.akvarko.ui.glass
 
+import cz.opicebot.akvarko.i18n.tr
 import android.os.Build
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -200,7 +201,7 @@ fun GlassTopBar(title: String, onBack: (() -> Unit)? = null, backIcon: ImageVect
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null && backIcon != null) {
-            GlassIconButton(backIcon, "Zpět", onBack)
+            GlassIconButton(backIcon, tr("Zpět", "Back"), onBack)
             Spacer(Modifier.width(12.dp))
         }
         Text(

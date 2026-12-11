@@ -1,5 +1,6 @@
 package cz.opicebot.akvarko.feed
 
+import cz.opicebot.akvarko.i18n.tr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -48,21 +49,21 @@ object Notifications {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CH_FEED, "Krmení", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Připomínky krmení s tlačítky Nakrmeno a Odložit"
+                NotificationChannel(CH_FEED, tr("Krmení", "Feeding"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = tr("Připomínky krmení s tlačítky Nakrmeno a Odložit", "Feeding reminders with Fed and Snooze buttons")
                     enableVibration(true)
                 },
-                NotificationChannel(CH_REPLIES, "Odpovědi od admina", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Když ti admin odpoví na zprávu"
+                NotificationChannel(CH_REPLIES, tr("Odpovědi od admina", "Replies from the admin"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = tr("Když ti admin odpoví na zprávu", "When the admin replies to your message")
                 },
-                NotificationChannel(CH_ADMIN, "Admin: nové zprávy", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Jen pro admina – někdo napsal do schránky"
+                NotificationChannel(CH_ADMIN, tr("Admin: nové zprávy", "Admin: new messages"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = tr("Jen pro admina – někdo napsal do schránky", "Admin only – someone wrote to the inbox")
                 },
-                NotificationChannel(CH_UPDATES, "Nové verze", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Upozornění na novou verzi aplikace"
+                NotificationChannel(CH_UPDATES, tr("Nové verze", "New versions"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = tr("Upozornění na novou verzi aplikace", "Notice about a new app version")
                 },
-                NotificationChannel(CH_IDEAS, "Nápady (komunita)", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Komentáře a změny stavu u tvých nápadů, pro admina nové nápady"
+                NotificationChannel(CH_IDEAS, tr("Nápady (komunita)", "Ideas (community)"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = tr("Komentáře a změny stavu u tvých nápadů, pro admina nové nápady", "Comments and status changes on your ideas; new ideas for the admin")
                 },
             )
         )
@@ -99,12 +100,12 @@ object Notifications {
     @SuppressLint("MissingPermission")
     fun showFeed(context: Context, aquarium: Aquarium, stockSummary: String, attempt: Int, snoozeMinutes: Int) {
         if (!canNotify(context)) return
-        val snoozeLabel = if (snoozeMinutes % 60 == 0) "Odložit ${snoozeMinutes / 60} h" else "Odložit $snoozeMinutes min"
-        val text = if (stockSummary.isBlank()) "Je čas nakrmit rybičky." else stockSummary
+        val snoozeLabel = tr("Odložit", "Snooze") + if (snoozeMinutes % 60 == 0) " ${snoozeMinutes / 60} h" else " $snoozeMinutes min"
+        val text = if (stockSummary.isBlank()) tr("Je čas nakrmit rybičky.", "Time to feed the fish.") else stockSummary
         val b = NotificationCompat.Builder(context, CH_FEED)
             .setSmallIcon(R.drawable.ic_notif)
             .setColor(ACCENT)
-            .setContentTitle("🐟 ${aquarium.name}: čas krmení")
+            .setContentTitle(tr("${aquarium.name}: čas krmení", "${aquarium.name}: feeding time"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -112,9 +113,9 @@ object Notifications {
             .setAutoCancel(false)
             .setContentIntent(openAppIntent(context, OPEN_AQUARIUM, aquarium.id, 600_000 + aquarium.id.toInt()))
             .setDeleteIntent(actionIntent(context, FeedActionReceiver.ACTION_DISMISSED, aquarium.id, attempt))
-            .addAction(0, "✅ Nakrmeno", actionIntent(context, FeedActionReceiver.ACTION_FED, aquarium.id, attempt))
-            .addAction(0, "⏰ $snoozeLabel", actionIntent(context, FeedActionReceiver.ACTION_SNOOZE, aquarium.id, attempt))
-        if (attempt > 0) b.setSubText("Připomínka $attempt")
+            .addAction(0, tr("Nakrmeno", "Fed"), actionIntent(context, FeedActionReceiver.ACTION_FED, aquarium.id, attempt))
+            .addAction(0, snoozeLabel, actionIntent(context, FeedActionReceiver.ACTION_SNOOZE, aquarium.id, attempt))
+        if (attempt > 0) b.setSubText(tr("Připomínka $attempt", "Reminder $attempt"))
         NotificationManagerCompat.from(context).notify(feedNotificationId(aquarium.id), b.build())
     }
 
@@ -129,7 +130,7 @@ object Notifications {
         val b = NotificationCompat.Builder(context, CH_REPLIES)
             .setSmallIcon(R.drawable.ic_notif)
             .setColor(ACCENT)
-            .setContentTitle(if (messages.size == 1) "💬 Odpověď od admina" else "💬 ${messages.size} nové odpovědi od admina")
+            .setContentTitle(if (messages.size == 1) tr("Odpověď od admina", "Reply from the admin") else tr("${messages.size} nové odpovědi od admina", "${messages.size} new replies from the admin"))
             .setContentText(last.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(last.body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -143,10 +144,10 @@ object Notifications {
     fun showAdminInbox(context: Context, messages: List<ApiMessage>, unread: Int) {
         if (!canNotify(context) || messages.isEmpty()) return
         val last = messages.last()
-        val title = if (messages.size == 1) "📥 ${last.userName ?: "Nová zpráva"}" else "📥 ${messages.size} nové zprávy ve schránce"
+        val title = if (messages.size == 1) (last.userName ?: tr("Nová zpráva", "New message")) else tr("${messages.size} nové zprávy ve schránce", "${messages.size} new messages in the inbox")
         val style = NotificationCompat.InboxStyle()
         messages.takeLast(5).forEach { style.addLine("${it.userName ?: "?"}: ${it.body.take(80)}") }
-        if (unread > 0) style.setSummaryText("Nepřečteno celkem: $unread")
+        if (unread > 0) style.setSummaryText(tr("Nepřečteno celkem: $unread", "Unread in total: $unread"))
         val b = NotificationCompat.Builder(context, CH_ADMIN)
             .setSmallIcon(R.drawable.ic_notif)
             .setColor(ACCENT)
@@ -166,8 +167,8 @@ object Notifications {
     fun showIdeaActivity(context: Context, comments: List<IdeaComment>) {
         if (!canNotify(context) || comments.isEmpty()) return
         val last = comments.last()
-        fun line(c: IdeaComment) = if (c.isSystem) c.body else "${if (c.isAdmin) "👑 Admin" else c.author}: ${c.body}"
-        val title = if (comments.size == 1) "💡 ${last.ideaTitle ?: "Tvůj nápad"}" else "💡 ${comments.size} novinky u tvých nápadů"
+        fun line(c: IdeaComment) = if (c.isSystem) c.body else "${if (c.isAdmin) "Admin" else c.author}: ${c.body}"
+        val title = if (comments.size == 1) (last.ideaTitle ?: tr("Tvůj nápad", "Your idea")) else tr("${comments.size} novinky u tvých nápadů", "${comments.size} updates on your ideas")
         val style = NotificationCompat.InboxStyle()
         comments.takeLast(5).forEach { style.addLine("${it.ideaTitle?.take(30) ?: ""} – ${line(it).take(80)}") }
         val b = NotificationCompat.Builder(context, CH_IDEAS)
@@ -187,7 +188,7 @@ object Notifications {
     fun showAdminNewIdeas(context: Context, ideas: List<Idea>) {
         if (!canNotify(context) || ideas.isEmpty()) return
         val last = ideas.last()
-        val title = if (ideas.size == 1) "💡 Nový nápad: ${last.title}" else "💡 ${ideas.size} nové nápady"
+        val title = if (ideas.size == 1) tr("Nový nápad: ${last.title}", "New idea: ${last.title}") else tr("${ideas.size} nové nápady", "${ideas.size} new ideas")
         val style = NotificationCompat.InboxStyle()
         ideas.takeLast(5).forEach { style.addLine("${it.author}: ${it.title}") }
         val b = NotificationCompat.Builder(context, CH_IDEAS)
@@ -207,11 +208,11 @@ object Notifications {
         if (!canNotify(context)) return
         val i = Intent(Intent.ACTION_VIEW, Uri.parse(webBase + "stazeni#stahnout")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(context, 700_003, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val text = v.changelog.take(3).joinToString(" · ").ifBlank { "Klepni pro stažení." }
+        val text = v.notes.take(3).joinToString(" · ").ifBlank { tr("Klepni pro stažení.", "Tap to download.") }
         val b = NotificationCompat.Builder(context, CH_UPDATES)
             .setSmallIcon(R.drawable.ic_notif)
             .setColor(ACCENT)
-            .setContentTitle("⬆ Nová verze Akvárka ${v.versionName}")
+            .setContentTitle(tr("Nová verze Akvárka ${v.versionName}", "New Akvárko version ${v.versionName}"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)

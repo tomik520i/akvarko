@@ -1,5 +1,6 @@
 package cz.opicebot.akvarko.ui.aquarium
 
+import cz.opicebot.akvarko.i18n.tr
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -62,30 +63,33 @@ private class Particle(var x: Float, var y: Float, var vy: Float, var life: Floa
 /** Bublina se jménem nad rybkou, na kterou se ťuklo. */
 private class Label(val s: Swimmer, val title: String, val quip: String, var life: Float)
 
-private val QUIPS = listOf(
-    "blub blub 🫧", "ahoj! 👋", "máš krmení? 🍤", "plavu, plavu…", "nech mě, mám práci 🙈",
-    "dneska je voda super 💧", "ťuk ťuk… kdo je tam? 👀", "pst, spím s otevřenýma očima 😴",
-)
+private val QUIPS
+    get() = listOf(
+        tr("blub blub", "blub blub"), tr("ahoj!", "hi!"), tr("máš krmení?", "got food?"), tr("plavu, plavu…", "just keep swimming…"),
+        tr("nech mě, mám práci", "busy, go away"), tr("dneska je voda super", "the water is great today"),
+        tr("ťuk ťuk… kdo je tam?", "knock knock… who’s there?"), tr("pst, spím s otevřenýma očima", "shh, I sleep with my eyes open"),
+    )
 
 private fun quipFor(s: Swimmer, rnd: Random): String {
     val id = s.speciesId
     val special = when {
-        s.kind == "snail" -> listOf("spěchám… pomalu 🐌", "tady jsem doma 🏠", "uklízím sklo ✨")
-        s.kind == "shrimp" -> listOf("uklízím, nerušit 🧹", "našla jsem drobek! 🦐", "jsem malá, ale šikovná 💪")
-        id.startsWith("betta") -> listOf("jsem tu šéf 👑", "koukej, jaké mám ploutve 💃")
-        id.startsWith("pterophyllum") || id.startsWith("symphysodon") -> listOf("jsem tu nejelegantnější 💅", "královna akvária 👑")
-        id.startsWith("paracheirodon") -> listOf("svítím, i když je den ✨", "kde je zbytek hejna? 🐟🐟")
-        id.startsWith("corydoras") -> listOf("hledám drobky na dně 🔎", "mrk! 😉")
-        id.startsWith("ancistrus") || id.startsWith("otocinclus") -> listOf("řasy mňam 🌿", "přisátá a spokojená 😌")
-        id.startsWith("danio") -> listOf("závod? 🏁", "nestíháš, co? 💨")
-        id.startsWith("poecilia") || id.startsWith("xiphophorus") -> listOf("mám nejhezčí ocásek 🌈", "rodina se zase rozrostla 👶")
-        id.startsWith("carinotetraodon") -> listOf("šnečky bych si dal 🐌😋", "nafouknu se! 🎈")
-        id.startsWith("carassius") -> listOf("splním ti tři přání… možná ⭐", "jsem zlatá, jasně 😎")
+        s.kind == "snail" -> listOf(tr("spěchám… pomalu", "hurrying… slowly"), tr("tady jsem doma", "home sweet shell"), tr("uklízím sklo", "cleaning the glass"))
+        s.kind == "shrimp" -> listOf(tr("uklízím, nerušit", "cleaning, do not disturb"), tr("našla jsem drobek!", "found a crumb!"), tr("jsem malá, ale šikovná", "small but mighty"))
+        id.startsWith("betta") -> listOf(tr("jsem tu šéf", "I’m the boss here"), tr("koukej, jaké mám ploutve", "look at my fins"))
+        id.startsWith("pterophyllum") || id.startsWith("symphysodon") -> listOf(tr("jsem tu nejelegantnější", "most elegant fish here"), tr("královna akvária", "queen of the tank"))
+        id.startsWith("paracheirodon") -> listOf(tr("svítím, i když je den", "glowing even by day"), tr("kde je zbytek hejna?", "where’s the rest of my school?"))
+        id.startsWith("corydoras") -> listOf(tr("hledám drobky na dně", "looking for crumbs"), tr("mrk!", "wink!"))
+        id.startsWith("ancistrus") || id.startsWith("otocinclus") -> listOf(tr("řasy mňam", "algae, yum"), tr("přisátá a spokojená", "stuck on and happy"))
+        id.startsWith("danio") -> listOf(tr("závod?", "race you?"), tr("nestíháš, co?", "can’t keep up, huh?"))
+        id.startsWith("poecilia") || id.startsWith("xiphophorus") -> listOf(tr("mám nejhezčí ocásek", "prettiest tail in town"), tr("rodina se zase rozrostla", "the family grew again"))
+        id.startsWith("carinotetraodon") -> listOf(tr("šnečky bych si dal", "I could go for a snail"), tr("nafouknu se!", "I’ll puff up!"))
+        id.startsWith("carassius") -> listOf(tr("splním ti tři přání… možná", "three wishes… maybe"), tr("jsem zlatá, jasně", "golden, obviously"))
         s.kind == "amphibian" -> listOf(
-            "usmívám se, protože můžu 😊", "moje žábry jsou korunka 👑", "kdyby něco, dorostu si nohu 🦎✨",
-            "studená voda je nejlepší ❄️", "nejsem ryba, jsem dráček 🐉", "žížalu? 🪱😋",
+            tr("usmívám se, protože můžu", "smiling because I can"), tr("moje žábry jsou korunka", "my gills are a crown"),
+            tr("kdyby něco, dorostu si nohu", "lost a leg? I’ll regrow it"), tr("studená voda je nejlepší", "cold water is the best"),
+            tr("nejsem ryba, jsem dráček", "not a fish, a little dragon"), tr("žížalu?", "got a worm?"),
         )
-        s.layer == "D" -> listOf("tady dole je klid 🪨")
+        s.layer == "D" -> listOf(tr("tady dole je klid", "it’s quiet down here"))
         else -> emptyList()
     }
     return (QUIPS + special + special).random(rnd)
@@ -138,7 +142,7 @@ fun LiveTank(items: List<StockItem>, feedSignal: Int, modifier: Modifier = Modif
                 }
                 val v = if (rnd.nextBoolean()) speed else -speed
                 Swimmer(
-                    speciesId = s.id, name = s.cz.substringBefore(" ("), kind = s.kind, layer = s.layer,
+                    speciesId = s.id, name = s.shortName, kind = s.kind, layer = s.layer,
                     len = with(density) { lenDp.dp.toPx() },
                     x = 0.08f + rnd.nextFloat() * 0.84f,
                     baseY = band.start + rnd.nextFloat() * (band.endInclusive - band.start),

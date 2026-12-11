@@ -46,6 +46,11 @@ data class AppSettings(
     val liveBackground: Boolean = true,
     val goldenFish: Int = 0,
     val fedBackground: Int = 0,
+    // jazyk: auto | cs | en
+    val language: String = "auto",
+    // komunita (obojí dobrovolné, výchozí vypnuto)
+    val shareStats: Boolean = false,
+    val webSync: Boolean = false,
 )
 
 class SettingsStore(private val context: Context) {
@@ -74,6 +79,9 @@ class SettingsStore(private val context: Context) {
         val liveBackground = booleanPreferencesKey("live_background")
         val goldenFish = intPreferencesKey("golden_fish")
         val fedBackground = intPreferencesKey("fed_background")
+        val language = stringPreferencesKey("language")
+        val shareStats = booleanPreferencesKey("share_stats")
+        val webSync = booleanPreferencesKey("web_sync")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -107,6 +115,9 @@ class SettingsStore(private val context: Context) {
             liveBackground = this[K.liveBackground] ?: d.liveBackground,
             goldenFish = this[K.goldenFish] ?: 0,
             fedBackground = this[K.fedBackground] ?: 0,
+            language = this[K.language] ?: d.language,
+            shareStats = this[K.shareStats] ?: false,
+            webSync = this[K.webSync] ?: false,
         )
     }
 
@@ -155,4 +166,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setLiveBackground(v: Boolean) = context.dataStore.edit { it[K.liveBackground] = v }
     suspend fun addGoldenFish() = context.dataStore.edit { it[K.goldenFish] = (it[K.goldenFish] ?: 0) + 1 }
     suspend fun addFedBackground() = context.dataStore.edit { it[K.fedBackground] = (it[K.fedBackground] ?: 0) + 1 }
+    suspend fun setLanguage(v: String) = context.dataStore.edit { it[K.language] = v }
+    suspend fun setSharing(shareStats: Boolean, webSync: Boolean) = context.dataStore.edit {
+        it[K.shareStats] = shareStats; it[K.webSync] = webSync
+    }
 }

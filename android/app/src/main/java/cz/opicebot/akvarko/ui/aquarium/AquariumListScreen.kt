@@ -1,5 +1,13 @@
 package cz.opicebot.akvarko.ui.aquarium
 
+import cz.opicebot.akvarko.i18n.tr
+import cz.opicebot.akvarko.i18n.plural
+import cz.opicebot.akvarko.ui.IconLine
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.SetMeal
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
@@ -63,7 +71,6 @@ import cz.opicebot.akvarko.ui.EmptyState
 import cz.opicebot.akvarko.ui.LevelDot
 import cz.opicebot.akvarko.ui.agoLabel
 import cz.opicebot.akvarko.ui.dayTimeLabel
-import cz.opicebot.akvarko.ui.emoji
 import cz.opicebot.akvarko.ui.label
 import cz.opicebot.akvarko.ui.species.SpeciesImage
 import kotlinx.coroutines.launch
@@ -82,12 +89,12 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
     val newVersion = rememberNewVersion()
 
     GlassPage(
-        title = "Moje akvária",
+        title = tr("Moje akvária", "My aquariums"),
         floating = if (!aquariums.isNullOrEmpty()) {
             {
                 GlassButton(onClick = { showCreate = true }, tint = MaterialTheme.colorScheme.primary, height = 56.dp) {
                     Icon(Icons.Default.Add, null)
-                    Text("Akvárium", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Akvárium", "Aquarium"), fontWeight = FontWeight.SemiBold)
                 }
             }
         } else null,
@@ -96,12 +103,13 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
         when {
             list == null -> Unit
             list.isEmpty() -> EmptyState(
-                "🐠", "Zatím žádné akvárium",
-                "Založ si zrcadlo svého akvária – přidej ryby a appka ti bude připomínat krmení a hlídat, jestli se k sobě hodí.",
+                Icons.Rounded.SetMeal, tr("Zatím žádné akvárium", "No aquarium yet"),
+                tr("Založ si zrcadlo svého akvária – přidej ryby a appka ti bude připomínat krmení a hlídat, jestli se k sobě hodí.",
+                    "Create a mirror of your aquarium – add your fish and the app will remind you to feed them and check they get along."),
             ) {
                 GlassButton(onClick = { showCreate = true }, tint = MaterialTheme.colorScheme.primary, height = 56.dp) {
                     Icon(Icons.Default.Add, null)
-                    Text("Založit akvárium", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Založit akvárium", "Create aquarium"), fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(28.dp))
                 newVersion?.let { UpdateBanner(it); Spacer(Modifier.height(14.dp)) }
@@ -125,7 +133,7 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                         a = a,
                         fishCount = items.sumOf { it.count },
                         speciesIds = items.map { it.species.id },
-                        levelText = if (items.isEmpty()) "Bez osádky" else "${report.level.emoji()} ${report.level.label()}",
+                        levelText = if (items.isEmpty()) tr("Bez osádky", "No fish") else report.level.label(),
                         level = report.level,
                         nextFeed = next?.let { dayTimeLabel(it) },
                         lastFed = lastFed?.let { agoLabel(it.at) },
@@ -135,7 +143,7 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                             val after = feedStreak(fedTimes + System.currentTimeMillis())
                             scope.launch { FeedScheduler.markFed(context, a.id) }
                             if (after > streak && after in STREAK_MILESTONES) {
-                                android.widget.Toast.makeText(context, "🔥 ${after} ${daysCz(after)} v řadě! Rybky ti děkují 🐟", android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(context, tr("$after ${daysCz(after)} v řadě! Rybky ti děkují.", "$after ${daysCz(after)} in a row! The fish thank you."), android.widget.Toast.LENGTH_LONG).show()
                             }
                         },
                     )
@@ -179,11 +187,8 @@ private fun AquariumCard(
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-"${a.volumeL} l · $fishCount " + when {
-                            fishCount == 1 -> "obyvatel"
-                            fishCount in 2..4 -> "obyvatelé"
-                            else -> "obyvatel"
-                        } + (a.targetTemp?.let { " · ${Compatibility.fmt(it)} °C" } ?: ""),
+"${a.volumeL} l · $fishCount " + plural(fishCount, "obyvatel", "obyvatelé", "obyvatel", "animal", "animals") +
+                            (a.targetTemp?.let { " · ${Compatibility.fmt(it)} °C" } ?: ""),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -192,7 +197,7 @@ private fun AquariumCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LevelDot(level)
                         Spacer(Modifier.width(6.dp))
-                        Text(levelText.substringAfter(" "), style = MaterialTheme.typography.labelLarge)
+                        Text(levelText, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -211,15 +216,17 @@ private fun AquariumCard(
             }
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("⏰ Další krmení: ${nextFeed ?: "nenastaveno"}", style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        "🍽 Nakrmeno: ${lastFed ?: "zatím ne"}",
+                    IconLine(Icons.Rounded.Alarm, tr("Další krmení: ", "Next feeding: ") + (nextFeed ?: tr("nenastaveno", "not set")), style = MaterialTheme.typography.bodyMedium)
+                    IconLine(
+                        Icons.Rounded.Restaurant,
+                        tr("Nakrmeno: ", "Fed: ") + (lastFed ?: tr("zatím ne", "not yet")),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (streak >= 2) {
-                        Text(
-                            "🔥 $streak ${daysCz(streak)} v řadě",
+                        IconLine(
+                            Icons.Rounded.LocalFireDepartment,
+                            tr("$streak ${daysCz(streak)} v řadě", "$streak ${daysCz(streak)} in a row"),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFFF7043),
@@ -229,7 +236,7 @@ private fun AquariumCard(
                 }
                 GlassButton(onClick = onFed, tint = MaterialTheme.colorScheme.primary, height = 44.dp) {
                     Icon(Icons.Default.Check, null, Modifier.size(18.dp))
-                    Text("Nakrmeno", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Nakrmeno", "Fed"), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -253,27 +260,27 @@ fun AquariumDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Nové akvárium" else "Upravit akvárium") },
+        title = { Text(if (initial == null) tr("Nové akvárium", "New aquarium") else tr("Upravit akvárium", "Edit aquarium")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Název") }, placeholder = { Text("např. Obývák") }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(40) }, label = { Text(tr("Název", "Name")) }, placeholder = { Text(tr("např. Obývák", "e.g. Living room")) }, singleLine = true)
                 OutlinedTextField(
                     volume, { volume = it.filter(Char::isDigit).take(5) },
-                    label = { Text("Objem (litry)") }, singleLine = true,
+                    label = { Text(tr("Objem (litry)", "Volume (litres)")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(type == "TROPICAL", { type = "TROPICAL" }, label = { Text("Tropické") })
-                    FilterChip(type == "COLD", { type = "COLD" }, label = { Text("Studenovodní") })
+                    FilterChip(type == "TROPICAL", { type = "TROPICAL" }, label = { Text(tr("Tropické", "Tropical")) })
+                    FilterChip(type == "COLD", { type = "COLD" }, label = { Text(tr("Studenovodní", "Cold-water")) })
                 }
                 OutlinedTextField(
                     temp, { temp = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(4) },
-                    label = { Text("Teplota vody °C (nepovinné)") }, singleLine = true,
+                    label = { Text(tr("Teplota vody °C (nepovinné)", "Water temperature °C (optional)")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 if (initial == null) {
                     Text(
-                        "Krmení se nastaví na 11:00 každý den – změníš ho v detailu akvária.",
+                        tr("Krmení se nastaví na 11:00 každý den – změníš ho v detailu akvária.", "Feeding is set to 11:00 every day – change it in the aquarium detail."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -281,9 +288,9 @@ fun AquariumDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = valid, onClick = { onSave(name.trim(), volInt!!, type, if (temp.isBlank()) null else tempD) }) { Text("Uložit") }
+            TextButton(enabled = valid, onClick = { onSave(name.trim(), volInt!!, type, if (temp.isBlank()) null else tempD) }) { Text(tr("Uložit", "Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušit") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Zrušit", "Cancel")) } },
     )
 }
 
@@ -291,11 +298,14 @@ fun AquariumDialog(
 @Composable
 private fun PlayHint() {
     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light, shape = RoundedCornerShape(22.dp)) {
-        Text(
-            "💡 Pozadí je živé akvárium: ťukni do vody a rybky uplavou, podrž prst a nasypeš jim krmení. A občas proplave zlatá rybka – chytíš ji? ⭐",
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.TouchApp, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                tr("Pozadí je živé akvárium: ťukni do vody a rybky uplavou, podrž prst a nasypeš jim krmení. A občas proplave zlatá rybka – chytíš ji?",
+                    "The background is a live aquarium: tap the water and the fish swim away, hold your finger to sprinkle food. Now and then a golden fish swims by – can you catch it?"),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }

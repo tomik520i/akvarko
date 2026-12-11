@@ -1,5 +1,5 @@
-Komunita: fórum nápadů – přidávej nápady, lajkuj, komentuj a řaď podle oblíbenosti
-Kontrola aktualizací při spuštění s přehledem novinek a přímým stažením
-Nový druh: axolotl mexický, včetně vlastní animace v akváriu
-Upozornění na komentáře a změny stavu u tvých nápadů
-Drobné opravy a vylepšení
+Česky i anglicky – appka se řídí jazykem a zemí telefonu, přepnout jde v Nastavení
+Komunitní mapa: anonymně uvidíš, kolik lidí má podobnou osádku a co k ní přidávají
+Hodnocení povahy druhů a zkušeností s dvojicemi ryb (anonymní, bez jmen)
+Přihlášení na web účtem z appky – kódem nebo odkazem, bez hesla – s přehledem akvárií
+Ikony místo emoji a spousta drobných vylepšení vzhledu

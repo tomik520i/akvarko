@@ -129,8 +129,15 @@ function akv_rate_ok(string $bucket, string $subject, int $max, int $windowSecon
     return true;
 }
 
-function akv_random_name(): string
+function akv_random_name(string $lang = 'cs'): string
 {
+    if ($lang === 'en') {
+        $adj = ['Curious', 'Speedy', 'Blue', 'Lazy', 'Happy', 'Quiet', 'Golden', 'Playful', 'Sleepy', 'Brave',
+                'Rainbow', 'Hungry', 'Clever', 'Shy', 'Shiny', 'Calm', 'Striped', 'Spotted', 'Silver', 'Lucky'];
+        $noun = ['Neon', 'Angel', 'Betta', 'Guppy', 'Barb', 'Rasbora', 'Tetra', 'Molly', 'Swordtail',
+                 'Shrimp', 'Gourami', 'Danio', 'Goldfish', 'Loach', 'Axolotl'];
+        return $adj[random_int(0, count($adj) - 1)] . $noun[random_int(0, count($noun) - 1)] . random_int(1000, 9999);
+    }
     $adj = ['Zvědavá', 'Rychlá', 'Modrá', 'Líná', 'Veselá', 'Tichá', 'Zlatá', 'Hravá', 'Ospalá', 'Odvážná',
             'Duhová', 'Mlsná', 'Bystrá', 'Plachá', 'Třpytivá', 'Hladová', 'Klidná', 'Pruhovaná', 'Tečkovaná', 'Stříbrná'];
     $noun = ['Neonka', 'Skalára', 'Bojovnice', 'Gupka', 'Parmička', 'Razbora', 'Tetra', 'Molly', 'Mečovka',

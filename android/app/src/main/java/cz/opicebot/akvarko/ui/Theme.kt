@@ -1,5 +1,11 @@
 package cz.opicebot.akvarko.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.ui.graphics.vector.ImageVector
+import cz.opicebot.akvarko.i18n.tr
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -55,14 +61,14 @@ fun Level.color(): Color = when (this) {
     Level.BAD -> BadColor
 }
 
-fun Level.emoji(): String = when (this) {
-    Level.OK -> "🟢"
-    Level.WARN -> "🟡"
-    Level.BAD -> "🔴"
+fun Level.icon(): ImageVector = when (this) {
+    Level.OK -> Icons.Rounded.CheckCircle
+    Level.WARN -> Icons.Rounded.Warning
+    Level.BAD -> Icons.Rounded.Block
 }
 
 fun Level.label(): String = when (this) {
-    Level.OK -> "V pohodě"
-    Level.WARN -> "Pozor"
-    Level.BAD -> "Problém"
+    Level.OK -> tr("V pohodě", "All good")
+    Level.WARN -> tr("Pozor", "Caution")
+    Level.BAD -> tr("Problém", "Problem")
 }

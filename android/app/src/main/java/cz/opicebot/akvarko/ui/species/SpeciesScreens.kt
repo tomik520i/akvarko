@@ -1,5 +1,18 @@
 package cz.opicebot.akvarko.ui.species
 
+import cz.opicebot.akvarko.i18n.tr
+import cz.opicebot.akvarko.i18n.AppLang
+import cz.opicebot.akvarko.i18n.groupName
+import cz.opicebot.akvarko.ui.IconLine
+import cz.opicebot.akvarko.ui.WarnColor
+import cz.opicebot.akvarko.ui.community.SpeciesCommunitySection
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.rounded.Dangerous
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.SportsMma
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -79,9 +92,9 @@ fun SpeciesSearchField(query: String, onChange: (String) -> Unit, modifier: Modi
         onValueChange = onChange,
         modifier = modifier.fillMaxWidth().glass(LocalBackdrop.current, RoundedCornerShape(28.dp), glassSurfaceColor(GlassStyle.Light), GlassStyle.Light),
         singleLine = true,
-        placeholder = { Text("Hledat: neonka, guppy, Betta…") },
+        placeholder = { Text(tr("Hledat: neonka, guppy, Betta…", "Search: neon, guppy, Betta…")) },
         leadingIcon = { Icon(Icons.Default.Search, null) },
-        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Default.Clear, "Smazat") } },
+        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Default.Clear, tr("Smazat", "Clear")) } },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         shape = RoundedCornerShape(28.dp),
         colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent, focusedBorderColor = MaterialTheme.colorScheme.primary),
@@ -96,10 +109,10 @@ fun SpeciesRow(s: Species, onClick: () -> Unit, trailing: (@Composable () -> Uni
             SpeciesImage(s.id, Modifier.size(width = 92.dp, height = 69.dp).clip(RoundedCornerShape(16.dp)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.cz, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(s.latin, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "${fmt(s.tMin)}–${fmt(s.tMax)} °C · ${fmt(s.size)} cm · od ${s.vol} l" + if (s.school > 0 && s.isFish) " · hejno ${s.school}+" else "",
+                    "${fmt(s.tMin)}–${fmt(s.tMax)} °C · ${fmt(s.size)} cm · " + tr("od", "from") + " ${s.vol} l" + if (s.school > 0 && s.isFish) " · " + tr("hejno", "group") + " ${s.school}+" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -116,10 +129,10 @@ fun SpeciesListScreen(onOpen: (String) -> Unit) {
     val repo = AppGraph.species
     val results = remember(query) { repo.search(query) }
 
-    GlassPage(title = "Databáze ryb") {
+    GlassPage(title = tr("Databáze ryb", "Species")) {
         SpeciesSearchField(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (results.isEmpty()) {
-            EmptyState("🔍", "Nic nenalezeno", "Zkus jiný název – český, latinský nebo anglický.")
+            EmptyState(Icons.Rounded.SearchOff, tr("Nic nenalezeno", "Nothing found"), tr("Zkus jiný název – český, anglický nebo latinský.", "Try another name – English, Czech or Latin."))
         } else {
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalNavInset.current + 24.dp),
@@ -127,7 +140,7 @@ fun SpeciesListScreen(onOpen: (String) -> Unit) {
             ) {
                 if (query.isBlank()) {
                     repo.groups.forEach { g ->
-                        item(key = "h-$g") { SectionTitle(g) }
+                        item(key = "h-$g") { SectionTitle(groupName(g)) }
                         items(results.filter { it.group == g }, key = { it.id }) { s -> SpeciesRow(s, { onOpen(s.id) }) }
                     }
                 } else {
@@ -135,7 +148,7 @@ fun SpeciesListScreen(onOpen: (String) -> Unit) {
                 }
                 item {
                     Text(
-                        "Údaje jsou orientační. Fotky: Wikimedia Commons (autoři a licence v detailu).",
+                        tr("Údaje jsou orientační. Fotky: Wikimedia Commons (autoři a licence v detailu).", "The data is indicative. Photos: Wikimedia Commons (authors and licences in the detail)."),
                         style = MaterialTheme.typography.labelSmall,
                         color = OnOceanMuted,
                         modifier = Modifier.padding(top = 12.dp, start = 6.dp),
@@ -148,16 +161,16 @@ fun SpeciesListScreen(onOpen: (String) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit) {
+fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (String) -> Unit = {}) {
     val s = AppGraph.species[speciesId]
     val context = LocalContext.current
     GlassPage(
-        title = s?.cz?.substringBefore(" (") ?: "Druh",
+        title = s?.shortName ?: tr("Druh", "Species"),
         onBack = onBack,
         backIcon = Icons.AutoMirrored.Filled.ArrowBack,
     ) {
         if (s == null) {
-            EmptyState("❓", "Druh nenalezen", "")
+            EmptyState(Icons.Rounded.SearchOff, tr("Druh nenalezen", "Species not found"), "")
             return@GlassPage
         }
         val credit = remember(s.id) { SpeciesImages.credit(context, s.id) }
@@ -166,7 +179,7 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit) {
                 SpeciesImage(s.id, Modifier.fillMaxWidth().aspectRatio(4f / 3f).padding(6.dp).clip(RoundedCornerShape(24.dp)))
                 if (credit != null) {
                     Text(
-                        "Foto: ${credit.author} · ${credit.license} · Wikimedia Commons",
+                        tr("Foto", "Photo") + ": ${credit.author} · ${credit.license} · Wikimedia Commons",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -183,62 +196,65 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
-                    Text(s.cz, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(s.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(s.latin, style = MaterialTheme.typography.titleMedium, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (s.aka.isNotEmpty()) {
-                        Text("Také: " + s.aka.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val aka = (if (AppLang.isEn) listOf(s.cz) else emptyList()) + s.aka
+                    if (aka.isNotEmpty()) {
+                        Text(tr("Také: ", "Also: ") + aka.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(12.dp))
                     Row {
                         Column(Modifier.weight(1f)) {
-                            KeyValue("Teplota", "${fmt(s.tMin)}–${fmt(s.tMax)} °C")
-                            KeyValue("Velikost", "až ${fmt(s.size)} cm")
-                            KeyValue("Povaha", s.temperLabel)
-                            KeyValue("Krmení", "${s.feed}× denně")
+                            KeyValue(tr("Teplota", "Temperature"), "${fmt(s.tMin)}–${fmt(s.tMax)} °C")
+                            KeyValue(tr("Velikost", "Size"), tr("až ${fmt(s.size)} cm", "up to ${fmt(s.size)} cm"))
+                            KeyValue(tr("Povaha", "Temperament"), s.temperLabel)
+                            KeyValue(tr("Krmení", "Feeding"), tr("${s.feed}× denně", "${s.feed}× a day"))
                         }
                         Column(Modifier.weight(1f)) {
                             KeyValue("pH", "${fmt(s.phMin)}–${fmt(s.phMax)}")
-                            KeyValue("Akvárium", "od ${s.vol} l")
-                            KeyValue("Kde plave", s.layerLabel)
-                            KeyValue("Skupina", if (s.school > 0) "aspoň ${s.school} ks" else "jednotlivě / páry")
+                            KeyValue(tr("Akvárium", "Tank"), tr("od ${s.vol} l", "from ${s.vol} l"))
+                            KeyValue(tr("Kde plave", "Swims"), s.layerLabel)
+                            KeyValue(tr("Skupina", "Group"), if (s.school > 0) tr("aspoň ${s.school} ks", "at least ${s.school}") else tr("jednotlivě / páry", "single / pairs"))
                         }
                     }
                 }
             }
 
             val flags = buildList {
-                if (s.nip) add("✂️ Okusuje ploutve ostatním rybám")
-                if (s.longFins) add("🎀 Má dlouhé ploutve – nedávat k okusovačům")
-                if (s.pred > 0) add("🦈 Dravec – sežere ryby menší než cca ${fmt(s.size * s.pred)} cm")
-                if (s.shrimp == 2) add("🦐 Loví i dospělé krevetky")
-                if (s.shrimp == 1) add("🦐 Loví mladé krevetky")
-                if (s.snails) add("🐌 Požírá šneky")
-                if (s.males) add("⚔️ Samci jsou mezi sebou agresivní")
+                if (s.isAmphibian) add(Icons.Rounded.Warning to tr("Obojživelník – nepatří do akvária s rybami", "Amphibian – not for tanks with fish"))
+                if (s.nip) add(Icons.Rounded.ContentCut to tr("Okusuje ploutve ostatním rybám", "Nips other fish’s fins"))
+                if (s.longFins) add(Icons.Rounded.Waves to tr("Má dlouhé ploutve – nedávat k okusovačům", "Long fins – keep away from fin nippers"))
+                if (s.pred > 0) add(Icons.Rounded.Dangerous to tr("Dravec – sežere ryby menší než cca ${fmt(s.size * s.pred)} cm", "Predator – eats fish smaller than about ${fmt(s.size * s.pred)} cm"))
+                if (s.shrimp == 2) add(Icons.Rounded.Restaurant to tr("Loví i dospělé krevetky", "Hunts adult shrimp too"))
+                if (s.shrimp == 1) add(Icons.Rounded.Restaurant to tr("Loví mladé krevetky", "Hunts baby shrimp"))
+                if (s.snails) add(Icons.Rounded.Restaurant to tr("Požírá šneky", "Eats snails"))
+                if (s.males) add(Icons.Rounded.SportsMma to tr("Samci jsou mezi sebou agresivní", "Males are aggressive to each other"))
             }
             if (flags.isNotEmpty()) {
-                SectionTitle("Na co si dát pozor")
+                SectionTitle(tr("Na co si dát pozor", "Watch out for"))
                 GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
                     Column(Modifier.padding(16.dp)) {
-                        flags.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 3.dp)) }
+                        flags.forEach { (icon, text) -> IconLine(icon, text, style = MaterialTheme.typography.bodyMedium, tint = WarnColor, modifier = Modifier.padding(vertical = 3.dp)) }
                     }
                 }
             }
-            if (s.diet.isNotBlank() || s.note.isNotBlank()) {
-                SectionTitle("Péče")
+            if (s.dietText.isNotBlank() || s.noteText.isNotBlank()) {
+                SectionTitle(tr("Péče", "Care"))
                 GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
                     Column(Modifier.padding(16.dp)) {
-                        if (s.diet.isNotBlank()) {
-                            Text("Potrava", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            Text(s.diet, style = MaterialTheme.typography.bodyMedium)
+                        if (s.dietText.isNotBlank()) {
+                            Text(tr("Potrava", "Diet"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text(s.dietText, style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (s.note.isNotBlank()) {
+                        if (s.noteText.isNotBlank()) {
                             Spacer(Modifier.height(8.dp))
-                            Text("Poznámka", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            Text(s.note, style = MaterialTheme.typography.bodyMedium)
+                            Text(tr("Poznámka", "Note"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text(s.noteText, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
             }
+            SpeciesCommunitySection(s, onOpenSpecies)
         }
     }
 }

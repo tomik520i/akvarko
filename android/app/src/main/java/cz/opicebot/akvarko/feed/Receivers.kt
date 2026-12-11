@@ -27,7 +27,7 @@ suspend fun stockSummary(aquariumId: Long): String {
     val stock = AppGraph.dao.stock(aquariumId)
     return stock.mapNotNull { e ->
         val s = AppGraph.species[e.speciesId] ?: return@mapNotNull null
-        if (s.isSnail) null else "${s.cz.substringBefore(" (")} ×${e.count}"
+        if (s.isSnail) null else "${s.shortName} ×${e.count}"
     }.joinToString(", ")
 }
 

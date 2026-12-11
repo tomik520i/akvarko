@@ -2,6 +2,8 @@ package cz.opicebot.akvarko.data
 
 import android.os.Build
 import cz.opicebot.akvarko.BuildConfig
+import cz.opicebot.akvarko.i18n.AppLang
+import cz.opicebot.akvarko.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -9,8 +11,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -18,7 +22,13 @@ import java.net.URL
 class ApiException(val code: Int, val error: String, message: String, val ideaId: Long? = null) : IOException(message)
 
 @Serializable
-data class ApiUser(val id: Long, val name: String, val source: String = "app")
+data class ApiUser(
+    val id: Long,
+    val name: String,
+    val source: String = "app",
+    @SerialName("share_stats") val shareStats: Boolean = false,
+    @SerialName("web_sync") val webSync: Boolean = false,
+)
 
 @Serializable
 data class ApiMessage(
@@ -57,7 +67,11 @@ data class VersionInfo(
     val date: String = "",
     val sizeMb: Double = 0.0,
     val changelog: List<String> = emptyList(),
-)
+    val changelogEn: List<String> = emptyList(),
+) {
+    /** Novinky v jazyce appky (anglické, pokud je server má). */
+    val notes: List<String> get() = if (AppLang.isEn && changelogEn.isNotEmpty()) changelogEn else changelog
+}
 
 @Serializable
 data class RegisterResponse(val token: String, val user: ApiUser)
@@ -151,6 +165,72 @@ data class ThreadUser(
 @Serializable
 data class ThreadResponse(val user: ThreadUser, val messages: List<ApiMessage> = emptyList())
 
+// ---------------------------------------------------------------- komunitní mapa
+
+/** Dvojice druhů: kolik lidí je chová spolu (null = méně než 3) a jejich zkušenosti. */
+@Serializable
+data class PairExp(
+    val id: String = "",
+    val a: String = "",
+    val b: String = "",
+    val users: Int? = null,
+    val good: Int = 0,
+    val mixed: Int = 0,
+    val bad: Int = 0,
+) {
+    val rated get() = good + mixed + bad
+}
+
+@Serializable
+data class TemperVotes(val calm: Int = 0, val semi: Int = 0, val aggressive: Int = 0) {
+    val total get() = calm + semi + aggressive
+}
+
+@Serializable
+data class MyCommunity(val temper: String? = null, val ratings: Map<String, Int> = emptyMap())
+
+@Serializable
+data class CommunitySpecies(
+    val species: String = "",
+    val keepers: Int? = null,
+    val partners: List<PairExp> = emptyList(),
+    val temper: TemperVotes = TemperVotes(),
+    val mine: MyCommunity = MyCommunity(),
+)
+
+@Serializable
+data class Addition(val id: String, val users: Int)
+
+@Serializable
+data class CommunitySimilar(
+    @SerialName("users_exact") val usersExact: Int? = null,
+    @SerialName("users_similar") val usersSimilar: Int? = null,
+    val additions: List<Addition> = emptyList(),
+    val pairs: List<PairExp> = emptyList(),
+    /** moje hodnocení dvojic v osádce: "a|b" → 1 / 0 / -1 */
+    val mine: Map<String, Int> = emptyMap(),
+)
+
+/** Jedno akvárium pro synchronizaci (jen se souhlasem v Nastavení). */
+data class SyncAquarium(
+    val localId: Long,
+    val name: String,
+    val volumeL: Int,
+    val waterType: String,
+    val targetTemp: Double?,
+    val level: String?,
+    val streakDays: Int,
+    val feeds30d: Int,
+    val lastFedAt: String?,
+    val stock: List<Pair<String, Int>>,
+)
+
+@Serializable
+data class WebLoginInfo(val confirmed: Boolean = false, val browser: String? = null, val country: String? = null)
+
+@Serializable
+private data class WebLinkResponse(val url: String)
+
 @Serializable
 private data class ErrorResponse(val error: String = "", val message: String = "", @SerialName("idea_id") val ideaId: Long? = null)
 
@@ -172,6 +252,7 @@ class Api(private val settings: SettingsStore) {
             connectTimeout = 15_000
             readTimeout = 20_000
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("X-Akv-Lang", AppLang.code)
             setRequestProperty("User-Agent", "Akvarko/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})")
             if (auth && s.userToken != null) setRequestProperty("Authorization", "Bearer ${s.userToken}")
             if (admin && s.adminToken != null) setRequestProperty("X-Admin-Token", s.adminToken)
@@ -187,7 +268,7 @@ class Api(private val settings: SettingsStore) {
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             if (code !in 200..299) {
                 val err = runCatching { json.decodeFromString<ErrorResponse>(text) }.getOrNull()
-                throw ApiException(code, err?.error ?: "http_$code", err?.message?.ifBlank { null } ?: "Chyba serveru ($code)", err?.ideaId)
+                throw ApiException(code, err?.error ?: "http_$code", err?.message?.ifBlank { null } ?: tr("Chyba serveru ($code)", "Server error ($code)"), err?.ideaId)
             }
             text
         } finally {
@@ -304,6 +385,68 @@ class Api(private val settings: SettingsStore) {
     suspend fun adminHideComment(id: Long, hidden: Boolean): IdeaDetail =
         json.decodeFromString(request("POST", "admin/comments/$id", buildJsonObject { put("hidden", hidden) }, admin = true))
 
+    // ------------------------------------------------------------- komunitní mapa
+    suspend fun communitySpecies(id: String): CommunitySpecies {
+        runCatching { ensureRegistered() } // kvůli „moje hodnocení“; data jdou načíst i bez účtu
+        return json.decodeFromString(request("GET", "community/species/$id"))
+    }
+
+    suspend fun communitySimilar(speciesIds: List<String>): CommunitySimilar {
+        runCatching { ensureRegistered() } // vlastní akvária se z počtů vyřadí
+        val b = buildJsonObject { putJsonArray("species") { speciesIds.forEach { add(it) } } }
+        return json.decodeFromString(request("POST", "community/similar", b))
+    }
+
+    /** temper: calm | semi | aggressive | null (zrušit hlas) */
+    suspend fun rateTemper(speciesId: String, temper: String?): CommunitySpecies {
+        ensureRegistered()
+        return json.decodeFromString(request("POST", "community/temper", buildJsonObject { put("species", speciesId); put("temper", temper) }))
+    }
+
+    /** rating: 1 v pohodě | 0 občas potíže | -1 špatná zkušenost | null zrušit. Vrací komunitní data pro druh [a]. */
+    suspend fun ratePair(a: String, b: String, rating: Int?): CommunitySpecies {
+        ensureRegistered()
+        return json.decodeFromString(request("POST", "community/rate", buildJsonObject { put("a", a); put("b", b); put("rating", rating) }))
+    }
+
+    /** Nahraje akvária (nebo je smaže, když jsou oba souhlasy vypnuté). */
+    suspend fun syncAquariums(shareStats: Boolean, webSync: Boolean, aquariums: List<SyncAquarium>) {
+        ensureRegistered()
+        val b = buildJsonObject {
+            put("share_stats", shareStats)
+            put("web_sync", webSync)
+            putJsonArray("aquariums") {
+                if (shareStats || webSync) for (a in aquariums) add(buildJsonObject {
+                    put("local_id", a.localId)
+                    put("name", a.name)
+                    put("volume_l", a.volumeL)
+                    put("water_type", a.waterType)
+                    put("target_temp", a.targetTemp)
+                    put("level", a.level)
+                    put("streak_days", a.streakDays)
+                    put("feeds_30d", a.feeds30d)
+                    put("last_fed_at", a.lastFedAt)
+                    putJsonArray("stock") {
+                        for ((id, count) in a.stock) add(buildJsonObject { put("id", id); put("count", count) })
+                    }
+                })
+            }
+        }
+        request("POST", "sync/aquariums", b)
+    }
+
+    /** Kód z webu: bez confirm vrátí, o jaký prohlížeč jde; s confirm prohlížeč přihlásí. */
+    suspend fun webLoginCode(code: String, confirm: Boolean): WebLoginInfo {
+        ensureRegistered()
+        return json.decodeFromString(request("POST", "weblogin/code", buildJsonObject { put("code", code); put("confirm", confirm) }))
+    }
+
+    /** Jednorázový odkaz, který otevře web rovnou přihlášený (platí 5 minut). */
+    suspend fun webLoginLink(): String {
+        ensureRegistered()
+        return json.decodeFromString<WebLinkResponse>(request("POST", "weblogin/link", JsonObject(emptyMap()))).url
+    }
+
     // ------------------------------------------------------------- admin
     suspend fun adminLogin(username: String, password: String): String {
         val b = buildJsonObject {
@@ -336,13 +479,15 @@ class Api(private val settings: SettingsStore) {
     }
 }
 
-/** Srozumitelná česká hláška místo technické výjimky. */
+/** Srozumitelná hláška místo technické výjimky. */
 fun Throwable.friendly(): String = when (this) {
-    is ApiException -> message ?: "Chyba serveru."
-    is javax.net.ssl.SSLException, is java.security.cert.CertificateException ->
-        "Nepodařilo se ověřit zabezpečené spojení se serverem. Může za to antivir, firemní síť nebo veřejná Wi-Fi."
+    is ApiException -> message ?: tr("Chyba serveru.", "Server error.")
+    is javax.net.ssl.SSLException, is java.security.cert.CertificateException -> tr(
+        "Nepodařilo se ověřit zabezpečené spojení se serverem. Může za to antivir, firemní síť nebo veřejná Wi-Fi.",
+        "Couldn’t verify the secure connection to the server. An antivirus, a company network or public Wi-Fi may be the cause.",
+    )
     is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException ->
-        "Nejsi připojen(a) k internetu, nebo je server nedostupný."
-    is java.net.SocketTimeoutException -> "Server neodpovídá, zkus to za chvíli."
-    else -> if (cause != null && cause !== this) cause!!.friendly() else "Nepodařilo se spojit se serverem."
+        tr("Nejsi připojen(a) k internetu, nebo je server nedostupný.", "You’re offline, or the server is unavailable.")
+    is java.net.SocketTimeoutException -> tr("Server neodpovídá, zkus to za chvíli.", "The server isn’t responding, try again shortly.")
+    else -> if (cause != null && cause !== this) cause!!.friendly() else tr("Nepodařilo se spojit se serverem.", "Couldn’t connect to the server.")
 }

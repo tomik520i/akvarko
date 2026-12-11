@@ -1,5 +1,17 @@
 package cz.opicebot.akvarko.ui.aquarium
 
+import cz.opicebot.akvarko.i18n.tr
+import cz.opicebot.akvarko.ui.IconLine
+import cz.opicebot.akvarko.ui.icon
+import cz.opicebot.akvarko.ui.community.TankCommunitySection
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Snooze
+import androidx.compose.material.icons.rounded.NotificationsPaused
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Circle
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Scale
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -95,7 +107,6 @@ import cz.opicebot.akvarko.ui.SectionTitle
 import cz.opicebot.akvarko.ui.agoLabel
 import cz.opicebot.akvarko.ui.color
 import cz.opicebot.akvarko.ui.dayTimeLabel
-import cz.opicebot.akvarko.ui.emoji
 import cz.opicebot.akvarko.ui.label
 import cz.opicebot.akvarko.ui.millisLabel
 import cz.opicebot.akvarko.ui.minuteLabel
@@ -127,8 +138,8 @@ fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> 
         onBack = onBack,
         backIcon = Icons.AutoMirrored.Filled.ArrowBack,
         actions = {
-            GlassIconButton(Icons.Default.Edit, "Upravit", { editing = true })
-            GlassIconButton(Icons.Default.Delete, "Smazat", { confirmDelete = true })
+            GlassIconButton(Icons.Default.Edit, tr("Upravit", "Edit"), { editing = true })
+            GlassIconButton(Icons.Default.Delete, tr("Smazat", "Delete"), { confirmDelete = true })
         },
     ) {
         if (a == null || report == null) return@GlassPage
@@ -137,7 +148,7 @@ fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> 
             scope.launch { FeedScheduler.markFed(context, a.id) }
         }
         GlassSegmented(
-            listOf("Osádka", "Krmení", "Kompatibilita"), tab, { tab = it },
+            listOf(tr("Osádka", "Stock"), tr("Krmení", "Feeding"), tr("Kompatibilita", "Compatibility")), tab, { tab = it },
             Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         when (tab) {
@@ -156,15 +167,15 @@ fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> 
     if (confirmDelete && a != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Smazat akvárium?") },
-            text = { Text("„${a.name}“ se smaže i s osádkou, časy krmení a historií. Nejde to vrátit.") },
+            title = { Text(tr("Smazat akvárium?", "Delete aquarium?")) },
+            text = { Text(tr("„${a.name}“ se smaže i s osádkou, časy krmení a historií. Nejde to vrátit.", "“${a.name}” will be deleted with its fish, feeding times and history. This can’t be undone.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     scope.launch { AquariumActions.delete(context, a); onBack() }
-                }) { Text("Smazat") }
+                }) { Text(tr("Smazat", "Delete")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Zrušit") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Zrušit", "Cancel")) } },
         )
     }
 }
@@ -176,7 +187,7 @@ private fun HeaderCard(a: Aquarium, report: Report, items: List<StockItem>, last
             LiveTank(items, feedSignal, Modifier.fillMaxSize())
             if (items.isEmpty()) {
                 Text(
-                    "Prázdné akvárium – přidej ryby 🐟",
+                    tr("Prázdné akvárium – přidej ryby", "Empty aquarium – add some fish"),
                     Modifier.align(Alignment.Center),
                     color = OnOcean,
                     style = MaterialTheme.typography.titleSmall,
@@ -186,22 +197,22 @@ private fun HeaderCard(a: Aquarium, report: Report, items: List<StockItem>, last
         Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "${a.volumeL} l · ${if (a.waterType == "COLD") "studenovodní" else "tropické"}" +
+                    "${a.volumeL} l · ${if (a.waterType == "COLD") tr("studenovodní", "cold-water") else tr("tropické", "tropical")}" +
                         (a.targetTemp?.let { " · ${Compatibility.fmt(it)} °C" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (items.isNotEmpty()) {
-                    Text("${report.level.emoji()} ${report.level.label()}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    IconLine(report.level.icon(), report.level.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, tint = report.level.color())
                 }
                 Text(
-                    "Nakrmeno: " + (lastFed?.let { agoLabel(it.at) } ?: "zatím ne"),
+                    tr("Nakrmeno: ", "Fed: ") + (lastFed?.let { agoLabel(it.at) } ?: tr("zatím ne", "not yet")),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             GlassButton(onClick = onFed, tint = MaterialTheme.colorScheme.primary) {
                 Icon(Icons.Default.Check, null, Modifier.size(18.dp))
-                Text("Nakrmeno", fontWeight = FontWeight.SemiBold)
+                Text(tr("Nakrmeno", "Fed"), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -216,7 +227,7 @@ private fun StockTab(stock: List<StockEntry>, onAddFish: () -> Unit, onOpenSpeci
         if (stock.isEmpty()) {
             item {
                 Text(
-                    "Akvárium je zatím prázdné. Přidej ryby, krevetky nebo šneky, které v něm máš.",
+                    tr("Akvárium je zatím prázdné. Přidej ryby, krevetky nebo šneky, které v něm máš.", "The aquarium is empty so far. Add the fish, shrimp or snails you keep in it."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = OnOceanMuted,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -230,29 +241,29 @@ private fun StockTab(stock: List<StockEntry>, onAddFish: () -> Unit, onOpenSpeci
                     SpeciesImage(e.speciesId, Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).clickable { onOpenSpecies(e.speciesId) })
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f).clickable { onOpenSpecies(e.speciesId) }) {
-                        Text(s?.cz ?: e.speciesId, style = MaterialTheme.typography.titleSmall)
+                        Text(s?.name ?: e.speciesId, style = MaterialTheme.typography.titleSmall)
                         Text(s?.latin ?: "", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { if (e.count <= 1) removing = e else onCount(e, e.count - 1) }) { Icon(Icons.Default.Remove, "Méně") }
+                    IconButton(onClick = { if (e.count <= 1) removing = e else onCount(e, e.count - 1) }) { Icon(Icons.Default.Remove, tr("Méně", "Fewer")) }
                     Text("${e.count}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(32.dp), maxLines = 1)
-                    IconButton(onClick = { onCount(e, e.count + 1) }) { Icon(Icons.Default.Add, "Více") }
+                    IconButton(onClick = { onCount(e, e.count + 1) }) { Icon(Icons.Default.Add, tr("Více", "More")) }
                 }
             }
         }
         item {
             GlassButton(onClick = onAddFish, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), tint = MaterialTheme.colorScheme.primary, height = 52.dp) {
                 Icon(Icons.Default.Add, null)
-                Text("Přidat rybu / krevetku / šneka", fontWeight = FontWeight.SemiBold)
+                Text(tr("Přidat rybu / krevetku / šneka", "Add fish / shrimp / snail"), fontWeight = FontWeight.SemiBold)
             }
         }
     }
     removing?.let { e ->
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("Odebrat z akvária?") },
-            text = { Text(AppGraph.species[e.speciesId]?.cz ?: e.speciesId) },
-            confirmButton = { TextButton(onClick = { onCount(e, 0); removing = null }) { Text("Odebrat") } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Zrušit") } },
+            title = { Text(tr("Odebrat z akvária?", "Remove from the aquarium?")) },
+            text = { Text(AppGraph.species[e.speciesId]?.name ?: e.speciesId) },
+            confirmButton = { TextButton(onClick = { onCount(e, 0); removing = null }) { Text(tr("Odebrat", "Remove")) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr("Zrušit", "Cancel")) } },
         )
     }
 }
@@ -275,10 +286,10 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
             item {
                 GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light, tint = WarnColor.copy(alpha = 0.12f)) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Připomínky můžou chodit o pár minut později.", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Připomínky můžou chodit o pár minut později.", "Reminders may arrive a few minutes late."), style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = {
                             context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(android.net.Uri.parse("package:${context.packageName}")))
-                        }) { Text("Povolit přesné připomínky") }
+                        }) { Text(tr("Povolit přesné připomínky", "Allow exact reminders")) }
                     }
                 }
             }
@@ -294,10 +305,10 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
                             modifier = Modifier.clickable { picking = ft }.padding(end = 12.dp),
                         )
                         Column(Modifier.weight(1f)) {
-                            Text(if (ft.enabled) "Další: ${next?.let { dayTimeLabel(it) } ?: "–"}" else "Vypnuto", style = MaterialTheme.typography.bodySmall)
+                            Text(if (ft.enabled) tr("Další: ", "Next: ") + (next?.let { dayTimeLabel(it) } ?: "–") else tr("Vypnuto", "Off"), style = MaterialTheme.typography.bodySmall)
                         }
                         Switch(ft.enabled, { on -> scope.launch { AquariumActions.updateFeedTime(context, ft.copy(enabled = on)) } })
-                        IconButton(onClick = { scope.launch { AquariumActions.deleteFeedTime(context, ft) } }) { Icon(Icons.Default.Delete, "Smazat čas") }
+                        IconButton(onClick = { scope.launch { AquariumActions.deleteFeedTime(context, ft) } }) { Icon(Icons.Default.Delete, tr("Smazat čas", "Delete time")) }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         DAY_LABELS.forEachIndexed { i, d ->
@@ -314,27 +325,27 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
         item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton(onClick = { addingNew = true }, modifier = Modifier.weight(1f), tint = MaterialTheme.colorScheme.primary) {
-                    Icon(Icons.Default.Add, null); Text("Přidat čas")
+                    Icon(Icons.Default.Add, null); Text(tr("Přidat čas", "Add time"))
                 }
                 GlassButton(onClick = { confirmSuggest = true }, modifier = Modifier.weight(1f), enabled = items.isNotEmpty()) {
-                    Icon(Icons.Default.AutoAwesome, null); Text("Navrhnout")
+                    Icon(Icons.Default.AutoAwesome, null); Text(tr("Navrhnout", "Suggest"))
                 }
             }
         }
-        item { SectionTitle("Historie") }
+        item { SectionTitle(tr("Historie", "History")) }
         if (log.isEmpty()) {
-            item { Text("Zatím nic.", style = MaterialTheme.typography.bodyMedium, color = OnOceanMuted) }
+            item { Text(tr("Zatím nic.", "Nothing yet."), style = MaterialTheme.typography.bodyMedium, color = OnOceanMuted) }
         }
         items(log, key = { "log-${it.id}" }) { l ->
             val (icon, text) = when (l.action) {
-                "FED" -> "✅" to "Nakrmeno"
-                "SNOOZED" -> "⏰" to "Odloženo"
-                "DISMISSED" -> "👋" to "Notifikace zavřena bez reakce"
-                "SKIPPED" -> "⏭" to "Krmení vynecháno"
-                else -> "•" to l.action
+                "FED" -> Icons.Rounded.CheckCircle to tr("Nakrmeno", "Fed")
+                "SNOOZED" -> Icons.Rounded.Snooze to tr("Odloženo", "Snoozed")
+                "DISMISSED" -> Icons.Rounded.NotificationsPaused to tr("Notifikace zavřena bez reakce", "Notification dismissed")
+                "SKIPPED" -> Icons.Rounded.SkipNext to tr("Krmení vynecháno", "Feeding skipped")
+                else -> Icons.Rounded.Circle to l.action
             }
-            Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
-                Text("$icon  $text", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = OnOcean)
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconLine(icon, text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = OnOcean)
                 Text(millisLabel(l.at), style = MaterialTheme.typography.bodySmall, color = OnOceanMuted)
             }
         }
@@ -345,7 +356,7 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
         val state = rememberTimePickerState(initialHour = init / 60, initialMinute = init % 60, is24Hour = true)
         AlertDialog(
             onDismissRequest = { picking = null; addingNew = false },
-            title = { Text("Čas krmení") },
+            title = { Text(tr("Čas krmení", "Feeding time")) },
             text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state) } },
             confirmButton = {
                 TextButton(onClick = {
@@ -356,9 +367,9 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
                         else AquariumActions.addFeedTime(context, a.id, m)
                     }
                     picking = null; addingNew = false
-                }) { Text("Uložit") }
+                }) { Text(tr("Uložit", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { picking = null; addingNew = false }) { Text("Zrušit") } },
+            dismissButton = { TextButton(onClick = { picking = null; addingNew = false }) { Text(tr("Zrušit", "Cancel")) } },
         )
     }
 
@@ -366,21 +377,26 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
         val times = AquariumActions.suggestedMinutes(perDay).joinToString(", ") { minuteLabel(it) }
         AlertDialog(
             onDismissRequest = { confirmSuggest = false },
-            title = { Text("Návrh krmení") },
+            title = { Text(tr("Návrh krmení", "Feeding suggestion")) },
             text = {
                 Text(
-                    "Podle osádky doporučuji krmit $perDay× denně: $times.\n\n" +
-                        "Krm jen tolik, kolik ryby sežerou do 2–3 minut. Jeden den v týdnu bez krmení (půst) rybám prospívá – " +
-                        "stačí u času odznačit třeba neděli.\n\nStávající časy se nahradí.",
+                    tr(
+                        "Podle osádky doporučuji krmit $perDay× denně: $times.\n\n" +
+                            "Krm jen tolik, kolik ryby sežerou do 2–3 minut. Jeden den v týdnu bez krmení (půst) rybám prospívá – " +
+                            "stačí u času odznačit třeba neděli.\n\nStávající časy se nahradí.",
+                        "For your fish I recommend feeding $perDay× a day: $times.\n\n" +
+                            "Feed only as much as they eat in 2–3 minutes. One day a week without food (fasting) is good for fish – " +
+                            "just untick e.g. Sunday for a time.\n\nYour current times will be replaced.",
+                    ),
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSuggest = false
                     scope.launch { AquariumActions.applySuggestion(context, a.id, perDay) }
-                }) { Text("Použít") }
+                }) { Text(tr("Použít", "Apply")) }
             },
-            dismissButton = { TextButton(onClick = { confirmSuggest = false }) { Text("Zrušit") } },
+            dismissButton = { TextButton(onClick = { confirmSuggest = false }) { Text(tr("Zrušit", "Cancel")) } },
         )
     }
 }
@@ -395,40 +411,41 @@ private fun CompatTab(a: Aquarium, report: Report, items: List<StockItem>, onOpe
 
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (items.isEmpty()) {
-            item { Text("Přidej do akvária ryby a tady uvidíš, jestli se k sobě hodí.", style = MaterialTheme.typography.bodyMedium, color = OnOcean) }
+            item { Text(tr("Přidej do akvária ryby a tady uvidíš, jestli se k sobě hodí.", "Add fish to the aquarium and you’ll see here whether they get along."), style = MaterialTheme.typography.bodyMedium, color = OnOcean) }
         } else {
             item {
                 GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Hero, tint = report.level.color().copy(alpha = 0.16f)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text("${report.level.emoji()} ${report.level.label()}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        IconLine(report.level.icon(), report.level.label(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, tint = report.level.color())
                         Text(
                             when (report.level) {
-                                Level.OK -> "Osádka vypadá v pořádku."
-                                Level.WARN -> "Pár věcí stojí za pozornost."
-                                Level.BAD -> "Některé ryby k sobě nepatří."
+                                Level.OK -> tr("Osádka vypadá v pořádku.", "The stock looks fine.")
+                                Level.WARN -> tr("Pár věcí stojí za pozornost.", "A few things deserve attention.")
+                                Level.BAD -> tr("Některé ryby k sobě nepatří.", "Some fish don’t belong together.")
                             },
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(8.dp))
                         report.tempRange?.let {
-                            Text("🌡 Společná teplota: ${Compatibility.fmt(it.start)}–${Compatibility.fmt(it.endInclusive)} °C (ideál ${Compatibility.fmt(report.idealTemp!!)} °C)")
+                            IconLine(Icons.Rounded.Thermostat, tr("Společná teplota: ", "Shared temperature: ") + "${Compatibility.fmt(it.start)}–${Compatibility.fmt(it.endInclusive)} °C (" + tr("ideál", "ideal") + " ${Compatibility.fmt(report.idealTemp!!)} °C)")
                         }
-                        report.phRange?.let { Text("💧 Společné pH: ${Compatibility.fmt(it.start)}–${Compatibility.fmt(it.endInclusive)}") }
-                        Text("🐟 Zatížení akvária (odhad): ${report.loadPercent} %")
+                        report.phRange?.let { IconLine(Icons.Rounded.WaterDrop, tr("Společné pH: ", "Shared pH: ") + "${Compatibility.fmt(it.start)}–${Compatibility.fmt(it.endInclusive)}") }
+                        IconLine(Icons.Rounded.Scale, tr("Zatížení akvária (odhad): ", "Tank load (estimate): ") + "${report.loadPercent} %")
                         val ideal = report.idealTemp
                         if (ideal != null && a.targetTemp != ideal) {
                             TextButton(onClick = { scope.launch { AquariumActions.update(a.copy(targetTemp = ideal)) } }) {
-                                Text("Nastavit teplotu akvária na ${Compatibility.fmt(ideal)} °C")
+                                Text(tr("Nastavit teplotu akvária na ${Compatibility.fmt(ideal)} °C", "Set the tank temperature to ${Compatibility.fmt(ideal)} °C"))
                             }
                         }
                     }
                 }
             }
             items(report.issues) { IssueCard(it) }
+            item { Column { TankCommunitySection(items, onOpenSpecies) } }
         }
-        item { SectionTitle("Co můžu přidat 🟢") }
+        item { SectionTitle(tr("Co můžu přidat", "What can I add")) }
         if (suggestions.isEmpty()) {
-            item { Text("K této osádce nic bez rizika nenajdu.", style = MaterialTheme.typography.bodyMedium, color = OnOceanMuted) }
+            item { Text(tr("K této osádce nic bez rizika nenajdu.", "I can’t find anything risk-free for this stock."), style = MaterialTheme.typography.bodyMedium, color = OnOceanMuted) }
         }
         items(suggestions, key = { "sug-${it.id}" }) { s ->
             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpenSpecies(s.id) }, style = GlassStyle.Light) {
@@ -436,20 +453,20 @@ private fun CompatTab(a: Aquarium, report: Report, items: List<StockItem>, onOpe
                     SpeciesImage(s.id, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(s.cz, style = MaterialTheme.typography.titleSmall)
+                        Text(s.name, style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "${Compatibility.fmt(s.tMin)}–${Compatibility.fmt(s.tMax)} °C · ${Compatibility.fmt(s.size)} cm" + if (s.school > 0) " · min. ${s.school} ks" else "",
+                            "${Compatibility.fmt(s.tMin)}–${Compatibility.fmt(s.tMax)} °C · ${Compatibility.fmt(s.size)} cm" + if (s.school > 0) " · min. ${s.school} " + tr("ks", "pcs") else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = { adding = s }) { Icon(Icons.Default.Add, "Přidat") }
+                    IconButton(onClick = { adding = s }) { Icon(Icons.Default.Add, tr("Přidat", "Add")) }
                 }
             }
         }
         item {
             Text(
-                "Hodnocení je orientační – vychází z běžných chovatelských doporučení. Každá ryba je jiná.",
+                tr("Hodnocení je orientační – vychází z běžných chovatelských doporučení. Každá ryba je jiná.", "The assessment is indicative – based on common fishkeeping recommendations. Every fish is different."),
                 style = MaterialTheme.typography.labelSmall,
                 color = OnOceanMuted,
                 modifier = Modifier.padding(top = 12.dp),

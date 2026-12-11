@@ -1,5 +1,19 @@
 package cz.opicebot.akvarko.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import cz.opicebot.akvarko.i18n.AppLang
+import cz.opicebot.akvarko.i18n.plural
+import cz.opicebot.akvarko.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,21 +40,22 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-val DAY_LABELS = listOf("Po", "Út", "St", "Čt", "Pá", "So", "Ne")
+val DAY_LABELS: List<String> get() = if (AppLang.isEn) listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su") else listOf("Po", "Út", "St", "Čt", "Pá", "So", "Ne")
 
 fun minuteLabel(m: Int): String = "%02d:%02d".format(m / 60, m % 60)
 
 private val timeFmt = DateTimeFormatter.ofPattern("H:mm")
-private val dateFmt = DateTimeFormatter.ofPattern("d. M.")
+private val dateFmtCs = DateTimeFormatter.ofPattern("d. M.")
+private val dateFmtEn = DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
 
 fun dayTimeLabel(z: ZonedDateTime): String {
     val today = LocalDate.now(z.zone)
     val d = z.toLocalDate()
     val day = when (d) {
-        today -> "dnes"
-        today.plusDays(1) -> "zítra"
-        today.minusDays(1) -> "včera"
-        else -> d.format(dateFmt)
+        today -> tr("dnes", "today")
+        today.plusDays(1) -> tr("zítra", "tomorrow")
+        today.minusDays(1) -> tr("včera", "yesterday")
+        else -> d.format(if (AppLang.isEn) dateFmtEn else dateFmtCs)
     }
     return "$day ${z.format(timeFmt)}"
 }
@@ -53,18 +68,14 @@ fun isoLabel(iso: String): String =
 fun agoLabel(ms: Long, now: Long = System.currentTimeMillis()): String {
     val min = (now - ms) / 60_000
     return when {
-        min < 1 -> "právě teď"
-        min < 60 -> "před $min min"
-        min < 60 * 24 -> "před ${min / 60} h"
-        else -> "před ${min / (60 * 24)} d"
+        min < 1 -> tr("právě teď", "just now")
+        min < 60 -> tr("před $min min", "$min min ago")
+        min < 60 * 24 -> tr("před ${min / 60} h", "${min / 60} h ago")
+        else -> tr("před ${min / (60 * 24)} d", "${min / (60 * 24)} d ago")
     }
 }
 
-fun pieces(n: Int): String = when (n) {
-    1 -> "1 kus"
-    in 2..4 -> "$n kusy"
-    else -> "$n kusů"
-}
+fun pieces(n: Int): String = "$n " + plural(n, "kus", "kusy", "kusů", "pc", "pcs")
 
 @Composable
 fun LevelDot(level: Level, modifier: Modifier = Modifier) {
@@ -83,13 +94,18 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun EmptyState(emoji: String, title: String, text: String, action: (@Composable () -> Unit)? = null) {
+fun EmptyState(icon: ImageVector, title: String, text: String, action: (@Composable () -> Unit)? = null) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(emoji, style = MaterialTheme.typography.displayMedium)
+        Box(
+            Modifier.size(84.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.08f))))
+                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, Modifier.size(42.dp), tint = cz.opicebot.akvarko.ui.glass.OnOcean) }
         Spacer(Modifier.height(12.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = cz.opicebot.akvarko.ui.glass.OnOcean, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
@@ -98,6 +114,25 @@ fun EmptyState(emoji: String, title: String, text: String, action: (@Composable 
             Spacer(Modifier.height(20.dp))
             action()
         }
+    }
+}
+
+/** Malá ikona + text v řádku (místo emoji na začátku textu). */
+@Composable
+fun IconLine(
+    icon: ImageVector,
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    color: Color = Color.Unspecified,
+    tint: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        val size = with(LocalDensity.current) { style.fontSize.toDp() } + 2.dp
+        Icon(icon, null, Modifier.size(size), tint = if (tint != Color.Unspecified) tint else if (color != Color.Unspecified) color else LocalContentColor.current)
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = style, color = color, fontWeight = fontWeight)
     }
 }
 

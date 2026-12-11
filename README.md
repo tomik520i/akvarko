@@ -1,69 +1,86 @@
-# 🐟 Akvárko
+# Akvárko
 
-**Digitální zrcadlo tvého akvária.** Android appka, která pohlídá krmení, poradí, jestli se k sobě ryby hodí, a ukáže ti tvoje akvárium naživo – i s rybami, které v něm plavou. Zdarma, bez reklam a bez sledování.
+**English** · [Čeština (also for Slovakia)](README.cs.md)
 
-🌐 **Web a stažení:** https://opicebot.cz/akvarko/ · 📥 [Stáhnout APK a návod k instalaci](https://opicebot.cz/akvarko/stazeni) · 📚 [Databáze ryb](https://opicebot.cz/akvarko/druhy)
+**A digital mirror of your aquarium.** An Android app that keeps track of feeding, tells you whether your fish get along and shows your aquarium live – with the very fish that swim in it. Free, no ads, no tracking.
 
-❤️ **Líbí se ti projekt? [Podpoř ho tady](https://opicebot.cz/?public=prdelniopice&donation2=prdelniopice)** – pomůže to s provozem serveru a dalším vývojem.
+**Website & download:** https://opicebot.cz/akvarko/?lang=en · [Download the APK + install guide](https://opicebot.cz/akvarko/stazeni?lang=en) · [Species database](https://opicebot.cz/akvarko/druhy?lang=en) · [Community map](https://opicebot.cz/akvarko/mapa?lang=en)
+
+**Like the project? [Support it here](https://opicebot.cz/?public=prdelniopice&donation2=prdelniopice)** – it helps pay for the server and further development.
 
 <p>
-  <img src="server/web/akvarko/assets/shots/home.webp" width="190" alt="Přehled akvárií">
-  <img src="server/web/akvarko/assets/shots/detail.webp" width="190" alt="Živé akvárium a krmení">
-  <img src="server/web/akvarko/assets/shots/compat.webp" width="190" alt="Kontrola kompatibility">
-  <img src="server/web/akvarko/assets/shots/species-detail.webp" width="190" alt="Detail druhu">
+  <img src="server/web/akvarko/assets/shots/home.webp" width="190" alt="Aquarium overview">
+  <img src="server/web/akvarko/assets/shots/detail.webp" width="190" alt="Live aquarium and feeding">
+  <img src="server/web/akvarko/assets/shots/compat.webp" width="190" alt="Compatibility check">
+  <img src="server/web/akvarko/assets/shots/species-detail.webp" width="190" alt="Species detail">
 </p>
 
-> Testovací verze 0.1.0 – zatím není na Google Play, instaluje se jako soubor (APK) z webu.
+> **Android only.** Beta 0.2 – not on Google Play yet, it installs as a file (APK) from the website.
+> There is no iPhone / iOS version: we are a tiny project and sadly can’t manage Apple development.
 
-## Co umí
+## Features
 
-- **🏠 Zrcadlo akvária** – akvária, objem, teplota a ryby, krevetky i šneci s počty kusů.
-- **🐠 Živé akvárium** – v detailu plavou tvoje ryby ve své vrstvě vody (hladina / střed / dno), tlačítkem Nakrmeno jim nasypeš krmení.
-- **⏰ Připomínky krmení** – heads-up notifikace s tlačítky **Nakrmeno** a **Odložit**; když ji odmávneš, připomene se znovu. Vlastní časy, dny v týdnu, tichý režim.
-- **🚦 Kompatibilita** – teplota, pH, dravci a kořist, okusovači ploutví, hejna, objem a zatížení akvária. Upozorní ještě před přidáním ryby.
-- **📚 Databáze 56 druhů s fotkami** – parametry, péče, na co si dát pozor. Fotky z Wikimedia Commons pod svobodnými licencemi.
-- **💬 Napiš adminovi** – nápady a chyby přímo z appky, odpověď přijde jako notifikace. Admin má v appce schránku se zprávami (upozornění jdou vypnout).
-- **🎮 Hravé pozadí** – pozadí appky i webu je akvárium: ťuknutím rybky vyplašíš, podržením prstu nakrmíš a občas proplave **zlatá rybka** – chytíš ji? ⭐
-- **🔒 Bez registrace** – anonymní účet s náhodným jménem, akvária zůstávají v telefonu.
+- **Aquarium mirror** – tanks, volume, temperature and fish, shrimp and snails with counts.
+- **Live aquarium** – your fish swim in their own water layer (top / middle / bottom); the *Fed* button drops food in.
+- **Feeding reminders** – heads-up notifications with **Fed** and **Snooze**; dismiss it and it comes back later. Custom times, weekdays, quiet hours.
+- **Compatibility** – temperature, pH, predators and prey, fin nippers, schools, tank size and load. Warns you before you add a fish.
+- **57 species with photos** – parameters, care, what to watch out for. Photos from Wikimedia Commons under free licences.
+- **Community map** – anonymous totals from other keepers: how many people keep a similar mix, what they add, which species are calm or aggressive and which pairs worked well or badly. Opt-in, no names, counts below 3 people are never shown.
+- **Web account without a password** – log in on the website with your app account (8-digit code or a one-tap link from the app) and see an overview of your tanks, feeding, ideas and messages.
+- **Ideas forum** – suggest features, like and comment; the most liked ideas come first.
+- **Message the admin** – bugs and questions straight from the app, replies arrive as notifications.
+- **Playful background** – the app and website background is an aquarium: tap to scare the fish, hold to feed them, and now and then a **golden fish** swims by – can you catch it?
+- **Czech & English** – the app follows your phone’s language and country (Czech for Czechia and Slovakia), the website follows your location; both can be switched manually.
+- **No sign-up** – an anonymous account with a random name; your aquariums stay on your phone unless you turn on sharing.
 
-## Design: „tekuté sklo“
+## Design: “liquid glass”
 
-Karty, tlačítka a plovoucí lišta jsou z tekutého skla, které láme podmořskou scénu pod sebou (styl Apple / HyperOS).
+Cards, buttons and the floating bar are made of liquid glass that refracts the underwater scene below.
 
-- **Appka:** [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) od Kyant0 (Apache-2.0) – Android 13+ plný lom světla, Android 12 rozmazání, Android 8–11 zjednodušené matné sklo.
-- **Web:** [liquid-glass-canvas](https://github.com/Whynotmetoo/liquid-glass-canvas) 0.1.0 (MIT) – WebGL čočky pod kartami, bez WebGL zůstane CSS sklo.
-- Animace běží jen když je appka / stránka vidět, překresluje se ~30× za sekundu a respektuje systémové „omezit pohyb“.
+- **App:** [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) by Kyant0 (Apache-2.0) – full refraction on Android 13+, blur on Android 12, simplified frosted glass on Android 8–11.
+- **Web:** [liquid-glass-canvas](https://github.com/Whynotmetoo/liquid-glass-canvas) 0.1.0 (MIT) – WebGL lenses under the cards, CSS glass without WebGL.
+- Icons: Material icons in the app, [Font Awesome Free](https://fontawesome.com) on the web.
+- Animations run only while the app / page is visible, redraw ~30× a second and respect the system “reduce motion” setting.
 
-## Kompatibilita
+## Compatibility
 
-Android **8.0 a novější** (≈ 97 % zařízení), telefony i tablety, jeden APK pro všechny procesory (ARM 64/32 bit, x86, x86_64). Nepotřebuje Google služby – funguje i na Huawei a Honor.
+Android **8.0 and newer** (≈ 97 % of devices), phones and tablets, one APK for all CPUs (ARM 64/32-bit, x86, x86_64). No Google services needed – works on Huawei and Honor too. **No iOS version.**
 
-## Struktura projektu
+## Privacy
+
+- Aquariums live on the phone. Nothing about them is uploaded unless you turn on *Contribute to the community map* or *Show my tanks on the web* in Settings; turning both off deletes the uploaded data.
+- The community map only shows totals of at least 3 people.
+- The website stores a language cookie and, after you log in, a session cookie. No analytics, no ads. Details: [privacy policy](https://opicebot.cz/akvarko/soukromi?lang=en).
+
+## Project structure
 
 ```
-NAVRH.md                 návrh funkcí a plán (databáze, komunita, Google Play…)
-android/                 appka – Kotlin, Jetpack Compose, Material 3, Room, DataStore, WorkManager
-  app/src/main/assets/   species.json (databáze druhů) + species_img/ (fotky + credits.json)
+NAVRH.md                 feature proposals and plan (Czech)
+android/                 the app – Kotlin, Jetpack Compose, Material 3, Room, DataStore, WorkManager
+  app/src/main/assets/   species.json (species database, CZ + EN) + species_img/ (photos + credits.json)
+  …/i18n/I18n.kt         app language (auto / Czech / English)
 server/
-  sql/schema.sql         MariaDB schéma (uživatelé, zprávy, admini, rate limit)
-  web/akvarko/           web + API v čistém PHP 8 (bez frameworku)
-    api/index.php        REST API /akvarko/api/v1/… (registrace, zprávy, poll, admin)
-    admin/               webová administrace zpráv
-    assets/              styl, liquid glass, hravé pozadí (ocean-life.js)
-  deploy.sh              nasazení webu na server
-  release.sh             vydání nové verze APK ke stažení
+  sql/schema.sql         MariaDB schema (users, messages, ideas, community map, web login…)
+  web/akvarko/           website + API in plain PHP 8 (no framework)
+    api/index.php        REST API /akvarko/api/v1/…
+    _lib/                shared code – i18n, GeoIP, community map, web login
+    mapa.php, ucet.php   community map, web account
+    admin/               web admin for messages
+    assets/              styles, liquid glass, playful background, Font Awesome
+  deploy.sh              deploys the website to the server
+  release.sh             publishes a new APK for download
 ```
 
-## Sestavení appky
+## Building the app
 
-Potřebuješ JDK 17+ a Android SDK (cesta v `android/local.properties`, `sdk.dir=…`).
+You need JDK 17+ and the Android SDK (path in `android/local.properties`, `sdk.dir=…`).
 
 ```bash
 cd android
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Release verze se podepisuje klíčem z `android/keystore.properties` (není v gitu):
+Release builds are signed with the key from `android/keystore.properties` (not in git):
 
 ```properties
 storeFile=akvarko-release.jks
@@ -72,20 +89,23 @@ keyAlias=akvarko
 keyPassword=…
 ```
 
-## Server a web
+## Server and website
 
-- Apache + PHP 8.3 + MariaDB; konfigurace (přístup do DB, důvěryhodné proxy) leží mimo web v `/var/www/akvarko-private/config.php`.
-- Nasazení: do `server/.deploy.env` (není v gitu) dej `AKV_HOST=uzivatel@server` a spusť `bash server/deploy.sh`.
-- Nová verze appky: zvyš `versionCode`/`versionName` v `android/app/build.gradle.kts`, napiš novinky do `server/release-notes.txt` a spusť `bash server/release.sh`.
-- Admin účet: `php _lib/cli/create_admin.php <jmeno>` na serveru.
+- Apache + PHP 8.3 + MariaDB; the config (DB access, trusted proxies) lives outside the web root in `/var/www/akvarko-private/config.php`.
+- Deploy: put `AKV_HOST=user@server` into `server/.deploy.env` (not in git) and run `bash server/deploy.sh` – it also runs the DB migrations from `server/sql/schema.sql`.
+- New app version: bump `versionCode`/`versionName` in `android/app/build.gradle.kts`, write the release notes to `server/release-notes.txt` (Czech) and `server/release-notes.en.txt` (English) and run `bash server/release.sh`.
+- Admin account: `php _lib/cli/create_admin.php <name>` on the server.
+- Language by location uses the free **DB-IP Lite** country database (CC BY 4.0), copied on deploy; it is not part of the repository.
 
-## Zdroje a licence třetích stran
+## Third-party sources and licences
 
-- **Fotky ryb:** [Wikimedia Commons](https://commons.wikimedia.org/) – public domain, CC0, CC BY a CC BY-SA. Autor, licence a odkaz u každé fotky jsou v `android/app/src/main/assets/species_img/credits.json` a zobrazují se v appce i na webu.
+- **Fish photos:** [Wikimedia Commons](https://commons.wikimedia.org/) – public domain, CC0, CC BY and CC BY-SA. Author, licence and link for every photo are in `android/app/src/main/assets/species_img/credits.json` and shown in the app and on the website.
 - **Backdrop** (Kyant0) – Apache License 2.0.
-- **liquid-glass-canvas** 0.1.0 (Whynotmetoo) – MIT, viz `server/web/akvarko/assets/vendor/`.
-- Údaje o rybách jsou orientační, vychází z běžných chovatelských doporučení.
+- **liquid-glass-canvas** 0.1.0 (Whynotmetoo) – MIT, see `server/web/akvarko/assets/vendor/`.
+- **Font Awesome Free** – icons CC BY 4.0, fonts SIL OFL 1.1, code MIT, see `server/web/akvarko/assets/fa/LICENSE.txt`.
+- **IP geolocation by [DB-IP](https://db-ip.com)** – CC BY 4.0.
+- Fish data is indicative, based on common fishkeeping recommendations.
 
-## Podpora
+## Support
 
-Akvárko je zdarma. Pokud ti dělá radost, můžeš projekt **[podpořit libovolnou částkou](https://opicebot.cz/?public=prdelniopice&donation2=prdelniopice)** ❤️ – nebo napiš nápad či chybu přímo v appce v sekci **Zprávy**.
+Akvárko is free. If you enjoy it, you can **[support the project with any amount](https://opicebot.cz/?public=prdelniopice&donation2=prdelniopice)** – or post an idea or a bug right in the app under **Community**.

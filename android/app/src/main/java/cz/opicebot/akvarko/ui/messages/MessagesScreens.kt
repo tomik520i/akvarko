@@ -1,5 +1,17 @@
 package cz.opicebot.akvarko.ui.messages
 
+import cz.opicebot.akvarko.i18n.tr
+import cz.opicebot.akvarko.ui.IconLine
+import cz.opicebot.akvarko.ui.WarnColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.QuestionAnswer
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.foundation.layout.size
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -79,7 +91,16 @@ import cz.opicebot.akvarko.ui.EmptyState
 import cz.opicebot.akvarko.ui.isoLabel
 import kotlinx.coroutines.launch
 
-private val KINDS = listOf("napad" to "💡 Nápad", "chyba" to "🐞 Chyba", "dotaz" to "❓ Dotaz", "jine" to "💬 Jiné")
+private class MsgKind(val key: String, private val cs: String, private val en: String, val icon: ImageVector) {
+    val label: String get() = tr(cs, en)
+}
+
+private val KINDS = listOf(
+    MsgKind("napad", "Nápad", "Idea", Icons.Rounded.Lightbulb),
+    MsgKind("chyba", "Chyba", "Bug", Icons.Rounded.BugReport),
+    MsgKind("dotaz", "Dotaz", "Question", Icons.Rounded.QuestionAnswer),
+    MsgKind("jine", "Jiné", "Other", Icons.Rounded.ChatBubbleOutline),
+)
 
 /**
  * Záložka Komunita: 0 = nápady (fórum), 1 = zprávy adminovi, 2 = schránka (jen admin).
@@ -96,17 +117,17 @@ fun MessagesScreen(
     val isAdmin = settings.adminToken != null
     var tab by rememberSaveable { mutableStateOf(startSection) }
     var refreshKey by remember { mutableStateOf(0) }
-    val sections = if (isAdmin) listOf("💡 Nápady", "✉️ Napiš nám", "📥 Schránka") else listOf("💡 Nápady", "✉️ Napiš nám")
+    val sections = listOf(tr("Nápady", "Ideas"), tr("Napiš nám", "Write us")) + if (isAdmin) listOf(tr("Schránka", "Inbox")) else emptyList()
     val current = tab.coerceIn(0, sections.lastIndex)
 
     GlassPage(
-        title = "Komunita",
-        actions = { GlassIconButton(Icons.Default.Refresh, "Obnovit", { refreshKey++ }) },
+        title = tr("Komunita", "Community"),
+        actions = { GlassIconButton(Icons.Default.Refresh, tr("Obnovit", "Refresh"), { refreshKey++ }) },
         floating = if (current == 0) {
             {
                 GlassButton(onClick = onNewIdea, tint = MaterialTheme.colorScheme.primary, height = 56.dp) {
                     Icon(Icons.Default.Add, null)
-                    Text("Nápad", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Text(tr("Nápad", "Idea"), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
             }
         } else null,
@@ -160,9 +181,14 @@ private fun UserConversation(refreshKey: Int, settings: AppSettings) {
             item {
                 GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Hero, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
                     Text(
-                        "Našel(a) jsi chybu, chceš se na něco zeptat nebo napsat jen adminovi? Zpráva přijde přímo " +
-                            "adminovi a odpověď ti dorazí jako notifikace. Nápady, které můžou lajkovat i ostatní, " +
-                            "přidávej v sekci 💡 Nápady.\n\nPíšeš jako: ${settings.userName ?: "…"}",
+                        tr(
+                            "Našel(a) jsi chybu, chceš se na něco zeptat nebo napsat jen adminovi? Zpráva přijde přímo " +
+                                "adminovi a odpověď ti dorazí jako notifikace. Nápady, které můžou lajkovat i ostatní, " +
+                                "přidávej v sekci Nápady.\n\nPíšeš jako: ",
+                            "Found a bug, have a question or want to write just to the admin? The message goes straight " +
+                                "to the admin and the reply arrives as a notification. Ideas that others can like " +
+                                "go to the Ideas section.\n\nYou write as: ",
+                        ) + (settings.userName ?: "…"),
                         Modifier.padding(14.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -173,9 +199,9 @@ private fun UserConversation(refreshKey: Int, settings: AppSettings) {
                 error != null && messages == null -> item {
                     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("⚠️ $error", style = MaterialTheme.typography.bodyMedium)
+                            IconLine(Icons.Rounded.Warning, error ?: "", style = MaterialTheme.typography.bodyMedium, tint = WarnColor)
                             Spacer(Modifier.height(10.dp))
-                            GlassButton(onClick = { scope.launch { load() } }, tint = MaterialTheme.colorScheme.primary) { Text("Zkusit znovu") }
+                            GlassButton(onClick = { scope.launch { load() } }, tint = MaterialTheme.colorScheme.primary) { Text(tr("Zkusit znovu", "Try again")) }
                         }
                     }
                 }
@@ -189,13 +215,13 @@ private fun UserConversation(refreshKey: Int, settings: AppSettings) {
         ) {
             Column(Modifier.padding(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    KINDS.forEach { (k, label) -> FilterChip(kind == k, { kind = k }, label = { Text(label, style = MaterialTheme.typography.labelSmall) }) }
+                    KINDS.forEach { k -> FilterChip(kind == k.key, { kind = k.key }, label = { Text(k.label, style = MaterialTheme.typography.labelSmall) }, leadingIcon = { Icon(k.icon, null, Modifier.size(16.dp)) }) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         text, { text = it.take(4000) },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Napiš zprávu…") },
+                        placeholder = { Text(tr("Napiš zprávu…", "Write a message…")) },
                         maxLines = 5,
                     )
                     IconButton(
@@ -216,7 +242,7 @@ private fun UserConversation(refreshKey: Int, settings: AppSettings) {
                             }
                         },
                     ) {
-                        if (sending) CircularProgressIndicator(Modifier.padding(4.dp)) else Icon(Icons.AutoMirrored.Filled.Send, "Odeslat")
+                        if (sending) CircularProgressIndicator(Modifier.padding(4.dp)) else Icon(Icons.AutoMirrored.Filled.Send, tr("Odeslat", "Send"))
                     }
                 }
             }
@@ -240,7 +266,7 @@ private fun Bubble(m: ApiMessage, mine: Boolean) {
             if (!mine) Text("Admin", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Text(m.body, color = color, style = MaterialTheme.typography.bodyMedium)
             Text(
-                isoLabel(m.createdAt) + (KINDS.firstOrNull { it.first == m.kind }?.let { " · ${it.second}" } ?: ""),
+                isoLabel(m.createdAt) + (KINDS.firstOrNull { it.key == m.kind }?.let { " · ${it.label}" } ?: ""),
                 color = color.copy(alpha = 0.7f),
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -271,12 +297,12 @@ private fun AdminInbox(refreshKey: Int, onOpenThread: (Long) -> Unit) {
     val list = threads
     when {
         list == null && error == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        list == null -> EmptyState("⚠️", "Nepodařilo se načíst", error ?: "")
-        list.isEmpty() -> EmptyState("📭", "Prázdná schránka", "Zatím nikdo nenapsal.")
+        list == null -> EmptyState(Icons.Rounded.CloudOff, tr("Nepodařilo se načíst", "Couldn’t load"), error ?: "")
+        list.isEmpty() -> EmptyState(Icons.Rounded.Inbox, tr("Prázdná schránka", "Empty inbox"), tr("Zatím nikdo nenapsal.", "No messages yet."))
         else -> LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Text(
-                    "Nepřečteno: ${list.sumOf { it.unread }} · konverzací: ${list.size}",
+                    tr("Nepřečteno: ", "Unread: ") + list.sumOf { it.unread } + tr(" · konverzací: ", " · conversations: ") + list.size,
                     style = MaterialTheme.typography.labelLarge,
                     color = OnOceanMuted,
                     modifier = Modifier.padding(start = 6.dp),
@@ -288,7 +314,7 @@ private fun AdminInbox(refreshKey: Int, onOpenThread: (Long) -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(t.name + if (t.source == "web") "  · web" else "", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                (if (t.lastSender == "admin") "Ty: " else "") + t.lastBody,
+                                (if (t.lastSender == "admin") tr("Ty: ", "You: ") else "") + t.lastBody,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -328,16 +354,16 @@ fun AdminThreadScreen(userId: Long, onBack: () -> Unit) {
     }
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size) }
 
-    GlassPage(title = user?.name ?: "Konverzace", onBack = onBack, backIcon = Icons.AutoMirrored.Filled.ArrowBack) {
+    GlassPage(title = user?.name ?: tr("Konverzace", "Conversation"), onBack = onBack, backIcon = Icons.AutoMirrored.Filled.ArrowBack) {
         Column(Modifier.fillMaxSize().imePadding()) {
             LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 user?.let { u ->
                     item {
                         Text(
                             listOfNotNull(
-                                if (u.source == "web") "Z webového formuláře" else "Z aplikace",
+                                if (u.source == "web") tr("Z webového formuláře", "From the web form") else tr("Z aplikace", "From the app"),
                                 u.device?.let { "$it, Android ${u.android ?: "?"}" },
-                                u.appVersion?.let { "appka $it" },
+                                u.appVersion?.let { tr("appka ", "app ") + it },
                                 u.contactEmail,
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium,
@@ -345,23 +371,23 @@ fun AdminThreadScreen(userId: Long, onBack: () -> Unit) {
                         )
                     }
                 }
-                error?.let { item { Text("⚠️ $it", color = OnOcean) } }
+                error?.let { item { IconLine(Icons.Rounded.Warning, it, color = OnOcean, tint = WarnColor) } }
                 items(messages, key = { it.id }) { m -> Bubble(m, mine = m.sender == "admin") }
             }
             val u = user
             if (u != null && u.source == "web") {
                 GlassCard(Modifier.padding(start = 12.dp, end = 12.dp, bottom = LocalNavInset.current + 8.dp), style = GlassStyle.Light) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("Zpráva přišla z webu – odpovědět jde jen e-mailem.", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Zpráva přišla z webu – odpovědět jde jen e-mailem.", "This message came from the web – you can only reply by e-mail."), style = MaterialTheme.typography.bodyMedium)
                         u.contactEmail?.let { mail ->
-                            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$mail"))) }) { Text("Napsat na $mail") }
+                            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$mail"))) }) { Text(tr("Napsat na ", "Write to ") + mail) }
                         }
                     }
                 }
             } else {
                 GlassCard(Modifier.padding(start = 12.dp, end = 12.dp, bottom = LocalNavInset.current + 8.dp), style = GlassStyle.Light, shape = RoundedCornerShape(28.dp)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(text, { text = it.take(4000) }, Modifier.weight(1f), placeholder = { Text("Odpověď…") }, maxLines = 5)
+                        OutlinedTextField(text, { text = it.take(4000) }, Modifier.weight(1f), placeholder = { Text(tr("Odpověď…", "Reply…")) }, maxLines = 5)
                         Spacer(Modifier.padding(4.dp))
                         IconButton(
                             enabled = text.isNotBlank() && !sending,
@@ -379,7 +405,7 @@ fun AdminThreadScreen(userId: Long, onBack: () -> Unit) {
                                     }
                                 }
                             },
-                        ) { Icon(Icons.AutoMirrored.Filled.Send, "Odeslat") }
+                        ) { Icon(Icons.AutoMirrored.Filled.Send, tr("Odeslat", "Send")) }
                     }
                 }
             }

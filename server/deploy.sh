@@ -27,6 +27,25 @@ tar -C "$DIR/web" -czf - akvarko | ssh "$HOST" "set -e
   find '$REMOTE_DIR' -type f -exec chmod 644 {} +
 "
 
+echo "== databáze zemí podle IP (výchozí jazyk webu) – DB-IP Country Lite, CC BY 4.0"
+# kopie z databáze shitmarketu na stejném serveru (ten ji pravidelně aktualizuje); když není, stáhne se přímo z db-ip.com
+ssh "$HOST" 'set -e
+  DST=/var/www/akvarko-private/geoip/country.mmdb
+  SRC=/var/lib/shitmarket/geoip/dbip-country-lite.mmdb
+  mkdir -p "$(dirname "$DST")"; chmod 755 "$(dirname "$DST")"
+  if [ -r "$SRC" ] && [ "$SRC" -nt "$DST" ]; then
+    cp "$SRC" "$DST.tmp" && chmod 644 "$DST.tmp" && mv "$DST.tmp" "$DST" && echo "   zkopírováno ze shitmarketu"
+  elif [ ! -f "$DST" ] || [ -n "$(find "$DST" -mtime +40 2>/dev/null)" ]; then
+    M=$(date +%Y-%m)
+    if curl -fsSL -m 120 -o "$DST.gz" "https://download.db-ip.com/free/dbip-country-lite-$M.mmdb.gz"; then
+      gunzip -f "$DST.gz" && chmod 644 "$DST" && echo "   staženo z db-ip.com ($M)"
+    else
+      rm -f "$DST.gz"; echo "   !! databázi zemí se nepodařilo získat – jazyk se pozná podle prohlížeče"
+    fi
+  else
+    echo "   aktuální"
+  fi' || echo "!! databáze zemí: chyba"
+
 echo "== migrace databáze"
 ssh "$HOST" "php '$REMOTE_DIR/_lib/cli/migrate.php' -" < "$DIR/sql/schema.sql" || echo "!! migrace selhala (existuje databáze?)"
 

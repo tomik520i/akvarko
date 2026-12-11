@@ -1,5 +1,6 @@
 package cz.opicebot.akvarko.ui
 
+import cz.opicebot.akvarko.i18n.tr
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,12 +91,13 @@ import cz.opicebot.akvarko.ui.species.SpeciesListScreen
 
 data class DeepLink(val open: String, val aquariumId: Long)
 
-private val tabs = listOf(
-    NavItem("aquariums", "Akvária", Icons.Default.WaterDrop),
-    NavItem("species", "Ryby", Icons.Default.SetMeal),
-    NavItem("messages", "Komunita", Icons.Default.Forum),
-    NavItem("settings", "Nastavení", Icons.Default.Settings),
-)
+private val tabs
+    get() = listOf(
+        NavItem("aquariums", tr("Akvária", "Tanks"), Icons.Default.WaterDrop),
+        NavItem("species", tr("Ryby", "Fish"), Icons.Default.SetMeal),
+        NavItem("messages", tr("Komunita", "Community"), Icons.Default.Forum),
+        NavItem("settings", tr("Nastavení", "Settings"), Icons.Default.Settings),
+    )
 
 private fun NavHostController.goTab(route: String) {
     navigate(route) {
@@ -237,7 +239,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                                 scope.launch {
                                     AppGraph.settings.addGoldenFish()
-                                    toast = "⭐ Chytil(a) jsi zlatou rybku! Celkem: ${AppGraph.settings.get().goldenFish}"
+                                    toast = tr("Chytil(a) jsi zlatou rybku! Celkem: ", "You caught the golden fish! Total: ") + AppGraph.settings.get().goldenFish
                                 }
                             }
                         }
@@ -273,7 +275,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                     SpeciesListScreen(onOpen = { nav.navigate("species/$it") })
                 }
                 composable("species/{sid}") { e ->
-                    SpeciesDetailScreen(speciesId = e.arguments?.getString("sid") ?: "", onBack = { nav.popBackStack() })
+                    SpeciesDetailScreen(speciesId = e.arguments?.getString("sid") ?: "", onBack = { nav.popBackStack() }, onOpenSpecies = { nav.navigate("species/$it") })
                 }
                 composable(
                     "messages?section={section}",
