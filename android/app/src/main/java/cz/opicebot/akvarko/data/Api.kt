@@ -15,7 +15,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class ApiException(val code: Int, val error: String, message: String) : IOException(message)
+class ApiException(val code: Int, val error: String, message: String, val ideaId: Long? = null) : IOException(message)
 
 @Serializable
 data class ApiUser(val id: Long, val name: String, val source: String = "app")
@@ -55,6 +55,7 @@ data class VersionInfo(
     val versionName: String = "",
     val apk: String = "",
     val date: String = "",
+    val sizeMb: Double = 0.0,
     val changelog: List<String> = emptyList(),
 )
 
@@ -71,10 +72,61 @@ data class MessagesResponse(val messages: List<ApiMessage> = emptyList())
 data class MessageResponse(val message: ApiMessage)
 
 @Serializable
-data class PollUser(val messages: List<ApiMessage> = emptyList())
+data class PollUser(
+    val messages: List<ApiMessage> = emptyList(),
+    @SerialName("idea_comments") val ideaComments: List<IdeaComment> = emptyList(),
+    @SerialName("idea_comments_max") val ideaCommentsMax: Long = 0,
+)
 
 @Serializable
-data class PollAdmin(val messages: List<ApiMessage> = emptyList(), val unread: Int = 0)
+data class PollAdmin(
+    val messages: List<ApiMessage> = emptyList(),
+    val unread: Int = 0,
+    val ideas: List<Idea> = emptyList(),
+    @SerialName("ideas_max") val ideasMax: Long = 0,
+)
+
+// ---------------------------------------------------------------- fórum nápadů
+
+@Serializable
+data class Idea(
+    val id: Long,
+    val title: String,
+    val body: String = "",
+    val status: String = "new",
+    @SerialName("admin_note") val adminNote: String? = null,
+    val votes: Int = 0,
+    val comments: Int = 0,
+    val author: String = "",
+    val mine: Boolean = false,
+    val voted: Boolean = false,
+    val hidden: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("last_activity_at") val lastActivityAt: String? = null,
+)
+
+@Serializable
+data class IdeaComment(
+    val id: Long,
+    @SerialName("idea_id") val ideaId: Long,
+    val body: String,
+    val author: String = "",
+    @SerialName("is_admin") val isAdmin: Boolean = false,
+    @SerialName("is_system") val isSystem: Boolean = false,
+    val mine: Boolean = false,
+    val hidden: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("idea_title") val ideaTitle: String? = null,
+)
+
+@Serializable
+data class IdeasResponse(val ideas: List<Idea> = emptyList())
+
+@Serializable
+data class IdeaDetail(val idea: Idea, val comments: List<IdeaComment> = emptyList())
+
+@Serializable
+data class VoteResponse(val votes: Int = 0, val voted: Boolean = false)
 
 @Serializable
 data class PollResponse(val user: PollUser? = null, val admin: PollAdmin? = null, val version: VersionInfo? = null)
@@ -100,7 +152,7 @@ data class ThreadUser(
 data class ThreadResponse(val user: ThreadUser, val messages: List<ApiMessage> = emptyList())
 
 @Serializable
-private data class ErrorResponse(val error: String = "", val message: String = "")
+private data class ErrorResponse(val error: String = "", val message: String = "", @SerialName("idea_id") val ideaId: Long? = null)
 
 /** Jednoduchý HTTP klient pro /akvarko/api/v1/. */
 class Api(private val settings: SettingsStore) {
@@ -135,7 +187,7 @@ class Api(private val settings: SettingsStore) {
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             if (code !in 200..299) {
                 val err = runCatching { json.decodeFromString<ErrorResponse>(text) }.getOrNull()
-                throw ApiException(code, err?.error ?: "http_$code", err?.message?.ifBlank { null } ?: "Chyba serveru ($code)")
+                throw ApiException(code, err?.error ?: "http_$code", err?.message?.ifBlank { null } ?: "Chyba serveru ($code)", err?.ideaId)
             }
             text
         } finally {
@@ -194,12 +246,63 @@ class Api(private val settings: SettingsStore) {
 
     suspend fun poll(): PollResponse {
         val s = settings.get()
-        val q = "poll?user_after=${s.lastUserMsgId}&admin_after=${s.lastAdminMsgId}"
+        val q = "poll?user_after=${s.lastUserMsgId}&admin_after=${s.lastAdminMsgId}" +
+            (if (s.lastIdeaCommentId >= 0) "&ideas_after=${s.lastIdeaCommentId}" else "") +
+            (if (s.lastAdminIdeaId >= 0) "&admin_ideas_after=${s.lastAdminIdeaId}" else "")
         return json.decodeFromString(request("GET", q, auth = s.userToken != null, admin = s.adminToken != null))
     }
 
     suspend fun version(): VersionInfo? =
         json.decodeFromString<PollResponse>(request("GET", "version", auth = false)).version
+
+    // ------------------------------------------------------------- fórum nápadů
+    /** sort: top | new | active, status: open | all | new | planned | progress | done | declined */
+    suspend fun ideas(sort: String, status: String, q: String = ""): List<Idea> {
+        runCatching { ensureRegistered() } // kvůli značce „už jsem lajkl“; seznam jde načíst i bez účtu
+        val query = "ideas?sort=$sort&status=$status" +
+            (if (q.isNotBlank()) "&q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else "")
+        return json.decodeFromString<IdeasResponse>(request("GET", query, admin = true)).ideas
+    }
+
+    suspend fun idea(id: Long): IdeaDetail {
+        runCatching { ensureRegistered() }
+        return json.decodeFromString(request("GET", "ideas/$id", admin = true))
+    }
+
+    suspend fun createIdea(title: String, body: String): IdeaDetail {
+        ensureRegistered()
+        return json.decodeFromString(request("POST", "ideas", buildJsonObject { put("title", title); put("body", body) }))
+    }
+
+    suspend fun voteIdea(id: Long, on: Boolean): VoteResponse {
+        ensureRegistered()
+        return json.decodeFromString(request("POST", "ideas/$id/vote", buildJsonObject { put("on", on) }))
+    }
+
+    /** Admin (přihlášený v appce) komentuje jako „Admin“. */
+    suspend fun commentIdea(id: Long, body: String): IdeaDetail {
+        ensureRegistered()
+        return json.decodeFromString(request("POST", "ideas/$id/comments", buildJsonObject { put("body", body) }, admin = true))
+    }
+
+    suspend fun deleteIdea(id: Long) {
+        request("POST", "ideas/$id/delete", JsonObject(emptyMap()), admin = true)
+    }
+
+    suspend fun deleteComment(id: Long): IdeaDetail =
+        json.decodeFromString(request("POST", "comments/$id/delete", JsonObject(emptyMap()), admin = true))
+
+    suspend fun adminUpdateIdea(id: Long, status: String? = null, note: String? = null, hidden: Boolean? = null): IdeaDetail {
+        val b = buildJsonObject {
+            status?.let { put("status", it) }
+            note?.let { put("admin_note", it) }
+            hidden?.let { put("hidden", it) }
+        }
+        return json.decodeFromString(request("POST", "admin/ideas/$id", b, admin = true))
+    }
+
+    suspend fun adminHideComment(id: Long, hidden: Boolean): IdeaDetail =
+        json.decodeFromString(request("POST", "admin/comments/$id", buildJsonObject { put("hidden", hidden) }, admin = true))
 
     // ------------------------------------------------------------- admin
     suspend fun adminLogin(username: String, password: String): String {

@@ -17,6 +17,8 @@ import cz.opicebot.akvarko.MainActivity
 import cz.opicebot.akvarko.R
 import cz.opicebot.akvarko.data.ApiMessage
 import cz.opicebot.akvarko.data.VersionInfo
+import cz.opicebot.akvarko.data.IdeaComment
+import cz.opicebot.akvarko.data.Idea
 import cz.opicebot.akvarko.data.db.Aquarium
 
 object Notifications {
@@ -24,15 +26,19 @@ object Notifications {
     const val CH_REPLIES = "replies"
     const val CH_ADMIN = "admin_inbox"
     const val CH_UPDATES = "updates"
+    const val CH_IDEAS = "ideas"
 
     const val EXTRA_OPEN = "open"
     const val OPEN_AQUARIUM = "aquarium"
     const val OPEN_MESSAGES = "messages"
     const val OPEN_ADMIN = "admin"
+    const val OPEN_IDEA = "idea"
 
     private const val ID_REPLY = 50
     private const val ID_ADMIN = 51
     private const val ID_UPDATE = 52
+    const val ID_IDEAS = 53
+    const val ID_ADMIN_IDEAS = 54
 
     private const val ACCENT = 0xFF0F7C8C.toInt()
 
@@ -54,6 +60,9 @@ object Notifications {
                 },
                 NotificationChannel(CH_UPDATES, "Nové verze", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Upozornění na novou verzi aplikace"
+                },
+                NotificationChannel(CH_IDEAS, "Nápady (komunita)", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Komentáře a změny stavu u tvých nápadů, pro admina nové nápady"
                 },
             )
         )
@@ -152,10 +161,51 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(ID_ADMIN, b.build())
     }
 
+    /** Novinky u mých nápadů: komentáře ostatních a změny stavu od admina. */
+    @SuppressLint("MissingPermission")
+    fun showIdeaActivity(context: Context, comments: List<IdeaComment>) {
+        if (!canNotify(context) || comments.isEmpty()) return
+        val last = comments.last()
+        fun line(c: IdeaComment) = if (c.isSystem) c.body else "${if (c.isAdmin) "👑 Admin" else c.author}: ${c.body}"
+        val title = if (comments.size == 1) "💡 ${last.ideaTitle ?: "Tvůj nápad"}" else "💡 ${comments.size} novinky u tvých nápadů"
+        val style = NotificationCompat.InboxStyle()
+        comments.takeLast(5).forEach { style.addLine("${it.ideaTitle?.take(30) ?: ""} – ${line(it).take(80)}") }
+        val b = NotificationCompat.Builder(context, CH_IDEAS)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setColor(ACCENT)
+            .setContentTitle(title)
+            .setContentText(line(last))
+            .setStyle(if (comments.size == 1) NotificationCompat.BigTextStyle().bigText(line(last)) else style)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context, OPEN_IDEA, last.ideaId, requestCode = 700_004))
+        NotificationManagerCompat.from(context).notify(ID_IDEAS, b.build())
+    }
+
+    /** Admin: někdo přidal nový nápad. */
+    @SuppressLint("MissingPermission")
+    fun showAdminNewIdeas(context: Context, ideas: List<Idea>) {
+        if (!canNotify(context) || ideas.isEmpty()) return
+        val last = ideas.last()
+        val title = if (ideas.size == 1) "💡 Nový nápad: ${last.title}" else "💡 ${ideas.size} nové nápady"
+        val style = NotificationCompat.InboxStyle()
+        ideas.takeLast(5).forEach { style.addLine("${it.author}: ${it.title}") }
+        val b = NotificationCompat.Builder(context, CH_IDEAS)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setColor(ACCENT)
+            .setContentTitle(title)
+            .setContentText(if (ideas.size == 1) "${last.author}: ${last.body.ifBlank { last.title }}" else ideas.joinToString(" · ") { it.title })
+            .setStyle(if (ideas.size == 1) NotificationCompat.BigTextStyle().bigText(last.body.ifBlank { last.title }) else style)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context, OPEN_IDEA, last.id, requestCode = 700_005))
+        NotificationManagerCompat.from(context).notify(ID_ADMIN_IDEAS, b.build())
+    }
+
     @SuppressLint("MissingPermission")
     fun showUpdate(context: Context, v: VersionInfo, webBase: String) {
         if (!canNotify(context)) return
-        val i = Intent(Intent.ACTION_VIEW, Uri.parse(webBase + "stazeni")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse(webBase + "stazeni#stahnout")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(context, 700_003, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val text = v.changelog.take(3).joinToString(" · ").ifBlank { "Klepni pro stažení." }
         val b = NotificationCompat.Builder(context, CH_UPDATES)

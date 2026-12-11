@@ -60,3 +60,49 @@ CREATE TABLE IF NOT EXISTS rate_events (
     created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_rate (bucket, subject, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- komunitní fórum „Nápady na vylepšení“
+CREATE TABLE IF NOT EXISTS ideas (
+    id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id          INT UNSIGNED NOT NULL,
+    title            VARCHAR(120) NOT NULL,
+    body             TEXT         NOT NULL,
+    status           ENUM('new','planned','progress','done','declined') NOT NULL DEFAULT 'new',
+    admin_note       VARCHAR(500) NULL,
+    votes            INT UNSIGNED NOT NULL DEFAULT 0,
+    comments         INT UNSIGNED NOT NULL DEFAULT 0,
+    is_hidden        TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_activity_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ideas_top (is_hidden, votes),
+    INDEX idx_ideas_activity (is_hidden, last_activity_at),
+    INDEX idx_ideas_user (user_id),
+    CONSTRAINT fk_ideas_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- jeden lajk na uživatele a nápad
+CREATE TABLE IF NOT EXISTS idea_votes (
+    idea_id          INT UNSIGNED NOT NULL,
+    user_id          INT UNSIGNED NOT NULL,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (idea_id, user_id),
+    INDEX idx_votes_user (user_id),
+    CONSTRAINT fk_votes_idea FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
+    CONSTRAINT fk_votes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- komentáře; user_id NULL = admin, is_system = automatická zpráva o změně stavu
+CREATE TABLE IF NOT EXISTS idea_comments (
+    id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    idea_id          INT UNSIGNED NOT NULL,
+    user_id          INT UNSIGNED NULL,
+    admin_id         INT UNSIGNED NULL,
+    body             TEXT         NOT NULL,
+    is_system        TINYINT(1)   NOT NULL DEFAULT 0,
+    is_hidden        TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_comments_idea (idea_id, id),
+    CONSTRAINT fk_comments_idea FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
+    CONSTRAINT fk_comments_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_comments_admin FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

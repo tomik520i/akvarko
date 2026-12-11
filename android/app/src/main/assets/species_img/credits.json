@@ -390,5 +390,12 @@
   "license": "CC BY-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
   "author": "RealGatba"
+ },
+ "ambystoma-mexicanum": {
+  "file": "Axolotl_ganz.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Axolotl_ganz.jpg",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+  "author": "LoKiLeCh"
  }
 }

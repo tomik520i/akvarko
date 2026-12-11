@@ -123,7 +123,7 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                     val streak = feedStreak(fedTimes)
                     AquariumCard(
                         a = a,
-                        fishCount = items.filter { it.species.isFish }.sumOf { it.count },
+                        fishCount = items.sumOf { it.count },
                         speciesIds = items.map { it.species.id },
                         levelText = if (items.isEmpty()) "Bez osádky" else "${report.level.emoji()} ${report.level.label()}",
                         level = report.level,
@@ -179,7 +179,11 @@ private fun AquariumCard(
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        "${a.volumeL} l · $fishCount ryb" + (a.targetTemp?.let { " · ${Compatibility.fmt(it)} °C" } ?: ""),
+"${a.volumeL} l · $fishCount " + when {
+                            fishCount == 1 -> "obyvatel"
+                            fishCount in 2..4 -> "obyvatelé"
+                            else -> "obyvatel"
+                        } + (a.targetTemp?.let { " · ${Compatibility.fmt(it)} °C" } ?: ""),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -14,7 +14,8 @@ RewriteRule (^|/)\. - [F,L]
 RewriteRule ^api/(v[0-9]+(/.*)?)$ api/index.php?r=$1 [L,QSA]
 
 # hezké adresy stránek
-RewriteRule ^(stazeni|feedback|soukromi|druhy)/?$ $1.php [L]
+RewriteRule ^(stazeni|feedback|soukromi|druhy|napady)/?$ $1.php [L,QSA]
+RewriteRule ^napady/([0-9]+)/?$ napady.php?id=$1 [L,QSA]
 
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"

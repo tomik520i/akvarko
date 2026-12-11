@@ -9,6 +9,12 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// local.properties (není v gitu) – volitelně akv.debugApiBase pro debug build
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 // podpisový klíč pro release (soubor keystore.properties se necommituje!)
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
@@ -23,8 +29,8 @@ android {
         applicationId = "cz.opicebot.akvarko"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         buildConfigField("String", "API_BASE", "\"https://opicebot.cz/akvarko/api/v1/\"")
         buildConfigField("String", "WEB_BASE", "\"https://opicebot.cz/akvarko/\"")
         // odkaz na podporu projektu (donate). Pro případnou verzi na Google Play zvážit skrytí – viz NAVRH.md, bod 9.
@@ -46,6 +52,8 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // jen pro vývoj: API přes domácí síť, když antivirus na PC rozbíjí HTTPS v emulátoru
+            localProps.getProperty("akv.debugApiBase")?.let { buildConfigField("String", "API_BASE", "\"$it\"") }
         }
         release {
             isMinifyEnabled = true

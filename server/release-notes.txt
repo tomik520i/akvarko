@@ -1,7 +1,5 @@
-Ťukni na rybku v živém akváriu – představí se a něco ti řekne 🐟
-Série krmení 🔥 – kolik dní v řadě máš nakrmeno (a malá oslava při milnících)
-Noc v akváriu 🌙 – v tichých hodinách se setmí a rybky zpomalí
-Upozornění, když jsou vypnuté notifikace a připomínky by nepřišly
-Upozornění na novou verzi přímo v appce
-Karta „Podpoř Akvárko“ v Nastavení ❤️
-Lepší zabezpečení: přihlašovací tokeny se nezálohují do cloudu, jen šifrované spojení
+Komunita: fórum nápadů – přidávej nápady, lajkuj, komentuj a řaď podle oblíbenosti
+Kontrola aktualizací při spuštění s přehledem novinek a přímým stažením
+Nový druh: axolotl mexický, včetně vlastní animace v akváriu
+Upozornění na komentáře a změny stavu u tvých nápadů
+Drobné opravy a vylepšení

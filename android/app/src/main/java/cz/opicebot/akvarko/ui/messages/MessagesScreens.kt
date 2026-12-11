@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Add
+import cz.opicebot.akvarko.ui.ideas.IdeasPane
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -79,22 +81,42 @@ import kotlinx.coroutines.launch
 
 private val KINDS = listOf("napad" to "💡 Nápad", "chyba" to "🐞 Chyba", "dotaz" to "❓ Dotaz", "jine" to "💬 Jiné")
 
+/**
+ * Záložka Komunita: 0 = nápady (fórum), 1 = zprávy adminovi, 2 = schránka (jen admin).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MessagesScreen(startOnAdmin: Boolean, onOpenThread: (Long) -> Unit) {
+fun MessagesScreen(
+    startSection: Int,
+    onOpenThread: (Long) -> Unit,
+    onOpenIdea: (Long) -> Unit,
+    onNewIdea: () -> Unit,
+) {
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = AppSettings())
     val isAdmin = settings.adminToken != null
-    var tab by rememberSaveable { mutableStateOf(if (startOnAdmin) 1 else 0) }
+    var tab by rememberSaveable { mutableStateOf(startSection) }
     var refreshKey by remember { mutableStateOf(0) }
+    val sections = if (isAdmin) listOf("💡 Nápady", "✉️ Napiš nám", "📥 Schránka") else listOf("💡 Nápady", "✉️ Napiš nám")
+    val current = tab.coerceIn(0, sections.lastIndex)
 
     GlassPage(
-        title = if (isAdmin && tab == 1) "Schránka" else "Zprávy",
+        title = "Komunita",
         actions = { GlassIconButton(Icons.Default.Refresh, "Obnovit", { refreshKey++ }) },
+        floating = if (current == 0) {
+            {
+                GlassButton(onClick = onNewIdea, tint = MaterialTheme.colorScheme.primary, height = 56.dp) {
+                    Icon(Icons.Default.Add, null)
+                    Text("Nápad", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                }
+            }
+        } else null,
     ) {
-        if (isAdmin) {
-            GlassSegmented(listOf("Moje konverzace", "Schránka (admin)"), tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        GlassSegmented(sections, current, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        when (current) {
+            0 -> IdeasPane(refreshKey, onOpenIdea)
+            1 -> UserConversation(refreshKey, settings)
+            else -> AdminInbox(refreshKey, onOpenThread)
         }
-        if (isAdmin && tab == 1) AdminInbox(refreshKey, onOpenThread) else UserConversation(refreshKey, settings)
     }
 }
 
@@ -138,8 +160,9 @@ private fun UserConversation(refreshKey: Int, settings: AppSettings) {
             item {
                 GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Hero, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
                     Text(
-                        "Máš nápad, našel(a) jsi chybu, nebo se chceš na něco zeptat? Napiš – zpráva přijde přímo adminovi " +
-                            "a odpověď ti dorazí jako notifikace.\n\nPíšeš jako: ${settings.userName ?: "…"}",
+                        "Našel(a) jsi chybu, chceš se na něco zeptat nebo napsat jen adminovi? Zpráva přijde přímo " +
+                            "adminovi a odpověď ti dorazí jako notifikace. Nápady, které můžou lajkovat i ostatní, " +
+                            "přidávej v sekci 💡 Nápady.\n\nPíšeš jako: ${settings.userName ?: "…"}",
                         Modifier.padding(14.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )

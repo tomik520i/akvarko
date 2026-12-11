@@ -82,6 +82,8 @@ fun SettingsScreen() {
     val store = AppGraph.settings
     val s by store.flow.collectAsStateWithLifecycle(initialValue = AppSettings())
     val scope = rememberCoroutineScope()
+    var updateInfo by remember { mutableStateOf<cz.opicebot.akvarko.data.VersionInfo?>(null) }
+    updateInfo?.let { cz.opicebot.akvarko.ui.aquarium.UpdateDialog(it) { updateInfo = null } }
 
     GlassPage(title = "Nastavení") {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = LocalNavInset.current + 24.dp)) {
@@ -162,14 +164,12 @@ fun SettingsScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     OutlinedButton(onClick = {
                         scope.launch {
-                            val v = runCatching { AppGraph.api.version() }.getOrNull()
-                            val msg = when {
-                                v == null -> "Nepodařilo se zjistit verzi."
-                                v.versionCode > BuildConfig.VERSION_CODE -> "Je venku verze ${v.versionName}!"
-                                else -> "Máš nejnovější verzi."
+                            val v = cz.opicebot.akvarko.ui.aquarium.checkVersionNow()
+                            when {
+                                v == null -> Toast.makeText(context, "Nepodařilo se zjistit verzi – jsi online?", Toast.LENGTH_SHORT).show()
+                                v.versionCode > BuildConfig.VERSION_CODE -> updateInfo = v
+                                else -> Toast.makeText(context, "✅ Máš nejnovější verzi ${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
                             }
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            if (v != null && v.versionCode > BuildConfig.VERSION_CODE) openUrl(context, BuildConfig.WEB_BASE + "stazeni")
                         }
                     }) { Text("Zkontrolovat aktualizace") }
                     TextButton(onClick = { openUrl(context, BuildConfig.WEB_BASE) }) { Text("Web") }
@@ -241,6 +241,7 @@ private fun AccountSection(s: AppSettings) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ToggleRow("Upozornit na odpověď od admina", null, s.notifyReplies) { scope.launch { AppGraph.settings.setNotifyReplies(it) } }
+        ToggleRow("Novinky u mých nápadů", "Komentáře a změny stavu ve fóru nápadů", s.notifyIdeas) { scope.launch { AppGraph.settings.setNotifyIdeas(it) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { renaming = true }, enabled = s.userToken != null) { Text("Změnit jméno") }
             TextButton(onClick = { deleting = true }, enabled = s.userToken != null) { Text("Smazat účet") }

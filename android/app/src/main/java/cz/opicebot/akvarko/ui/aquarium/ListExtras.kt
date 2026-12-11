@@ -116,7 +116,10 @@ private fun openNotificationSettings(context: Context) {
     }
 }
 
-/** Kontrola nové verze – nejvýš jednou za 6 hodin a jen dokud appka běží. */
+/**
+ * Kontrola nové verze při zapnutí appky a při návratu do ní (nejvýš jednou za hodinu).
+ * Na pozadí hlídá verzi navíc PollWorker (~každých 15 min) a pošle notifikaci.
+ */
 private object UpdateCheck {
     var checkedAt = 0L
     var info: VersionInfo? = null
@@ -125,21 +128,75 @@ private object UpdateCheck {
 @Composable
 internal fun rememberNewVersion(): VersionInfo? {
     var v by remember { mutableStateOf(UpdateCheck.info) }
-    LaunchedEffect(Unit) {
+    var tick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
+    LaunchedEffect(tick) {
         val now = System.currentTimeMillis()
-        if (now - UpdateCheck.checkedAt > 6 * 3600_000L) {
+        if (now - UpdateCheck.checkedAt > 3600_000L) {
             UpdateCheck.checkedAt = now
             runCatching { AppGraph.api.version() }.getOrNull()?.let { UpdateCheck.info = it }
-            v = UpdateCheck.info
         }
+        v = UpdateCheck.info
     }
     return v?.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
 }
 
+/** Ručně z Nastavení: vrátí info o verzi (nebo null, když se nepodařilo spojit). */
+internal suspend fun checkVersionNow(): VersionInfo? =
+    runCatching { AppGraph.api.version() }.getOrNull()?.also {
+        UpdateCheck.info = it
+        UpdateCheck.checkedAt = System.currentTimeMillis()
+    }
+
+internal fun downloadUrl(v: VersionInfo) = v.apk.ifBlank { BuildConfig.WEB_BASE + "stazeni#stahnout" }
+
+/** Okno „Co je nového“ s tlačítkem, které rovnou stáhne APK. */
+@Composable
+internal fun UpdateDialog(v: VersionInfo, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("🆕 Akvárko ${v.versionName}") },
+        text = {
+            Column {
+                Text(
+                    listOfNotNull(
+                        "Máš ${BuildConfig.VERSION_NAME}",
+                        v.date.ifBlank { null }?.let { "vydáno $it" },
+                        if (v.sizeMb > 0) "${v.sizeMb} MB" else null,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (v.changelog.isNotEmpty()) {
+                    Text("Co je nového:", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    v.changelog.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
+                }
+                Text(
+                    "Po stažení soubor otevři a potvrď instalaci – aktualizace se nainstaluje přes starou verzi, akvária zůstanou.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { openLink(context, downloadUrl(v)); onDismiss() }) { Text("⬇ Stáhnout") }
+        },
+        dismissButton = {
+            Row {
+                androidx.compose.material3.TextButton(onClick = { openLink(context, BuildConfig.WEB_BASE + "stazeni#stahnout"); onDismiss() }) { Text("Návod") }
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Později") }
+            }
+        },
+    )
+}
+
 @Composable
 internal fun UpdateBanner(v: VersionInfo) {
-    val context = LocalContext.current
-    GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light, tint = Color(0x3329B6F6)) {
+    var showDialog by remember { mutableStateOf(false) }
+    if (showDialog) UpdateDialog(v) { showDialog = false }
+    GlassCard(Modifier.fillMaxWidth(), onClick = { showDialog = true }, style = GlassStyle.Light, tint = Color(0x3329B6F6)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("🆕 Je venku Akvárko ${v.versionName}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -149,7 +206,7 @@ internal fun UpdateBanner(v: VersionInfo) {
             }
             Spacer(Modifier.width(10.dp))
             GlassButton(
-                onClick = { openLink(context, v.apk.ifBlank { BuildConfig.WEB_BASE + "stazeni" }) },
+                onClick = { showDialog = true },
                 tint = MaterialTheme.colorScheme.primary,
                 height = 44.dp,
                 horizontalPadding = 14.dp,

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.SetMeal
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WaterDrop
@@ -79,6 +80,8 @@ import cz.opicebot.akvarko.ui.glass.LocalNavInset
 import cz.opicebot.akvarko.ui.glass.NavItem
 import cz.opicebot.akvarko.ui.glass.OceanBackground
 import cz.opicebot.akvarko.ui.glass.nightAmount
+import cz.opicebot.akvarko.ui.ideas.IdeaDetailScreen
+import cz.opicebot.akvarko.ui.ideas.NewIdeaScreen
 import cz.opicebot.akvarko.ui.messages.AdminThreadScreen
 import cz.opicebot.akvarko.ui.messages.MessagesScreen
 import cz.opicebot.akvarko.ui.settings.SettingsScreen
@@ -90,7 +93,7 @@ data class DeepLink(val open: String, val aquariumId: Long)
 private val tabs = listOf(
     NavItem("aquariums", "Akvária", Icons.Default.WaterDrop),
     NavItem("species", "Ryby", Icons.Default.SetMeal),
-    NavItem("messages", "Zprávy", Icons.Default.Email),
+    NavItem("messages", "Komunita", Icons.Default.Forum),
     NavItem("settings", "Nastavení", Icons.Default.Settings),
 )
 
@@ -141,7 +144,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
         val sp = AppGraph.species
         val counts = stock.groupBy { it.speciesId }.mapNotNull { (id, list) ->
             val s = sp[id] ?: return@mapNotNull null
-            if (s.kind != "fish") return@mapNotNull null
+            if (s.kind != "fish" && s.kind != "amphibian") return@mapNotNull null
             OceanLife.SPECIES_INFO[id] = s.layer to s.size.toFloat()
             id to list.sumOf { it.count }
         }
@@ -186,8 +189,9 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                 nav.goTab("aquariums")
                 nav.navigate("aquarium/${d.aquariumId}")
             }
-            Notifications.OPEN_MESSAGES -> nav.goTab("messages")
-            Notifications.OPEN_ADMIN -> nav.navigate("messages?admin=true") { launchSingleTop = true }
+            Notifications.OPEN_MESSAGES -> nav.navigate("messages?section=1") { launchSingleTop = true }
+            Notifications.OPEN_ADMIN -> nav.navigate("messages?section=2") { launchSingleTop = true }
+            Notifications.OPEN_IDEA -> if (d.aquariumId > 0) nav.navigate("idea/${d.aquariumId}")
         }
         onDeepLinkHandled()
     }
@@ -272,12 +276,23 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                     SpeciesDetailScreen(speciesId = e.arguments?.getString("sid") ?: "", onBack = { nav.popBackStack() })
                 }
                 composable(
-                    "messages?admin={admin}",
-                    arguments = listOf(navArgument("admin") { type = NavType.BoolType; defaultValue = false }),
+                    "messages?section={section}",
+                    arguments = listOf(navArgument("section") { type = NavType.IntType; defaultValue = 0 }),
                 ) { e ->
                     MessagesScreen(
-                        startOnAdmin = e.arguments?.getBoolean("admin") ?: false,
+                        startSection = e.arguments?.getInt("section") ?: 0,
                         onOpenThread = { nav.navigate("admin/$it") },
+                        onOpenIdea = { nav.navigate("idea/$it") },
+                        onNewIdea = { nav.navigate("ideas/new") },
+                    )
+                }
+                composable("idea/{iid}", arguments = listOf(navArgument("iid") { type = NavType.LongType })) { e ->
+                    IdeaDetailScreen(ideaId = e.arguments?.getLong("iid") ?: 0, onBack = { nav.popBackStack() })
+                }
+                composable("ideas/new") {
+                    NewIdeaScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenIdea = { id -> nav.navigate("idea/$id") { popUpTo("ideas/new") { inclusive = true } } },
                     )
                 }
                 composable("admin/{uid}", arguments = listOf(navArgument("uid") { type = NavType.LongType })) { e ->

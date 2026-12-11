@@ -35,6 +35,10 @@ data class AppSettings(
     val adminName: String? = null,
     val adminNotify: Boolean = true,
     val lastAdminMsgId: Long = 0,
+    // fórum nápadů (-1 = ještě neinicializováno, první poll jen nastaví výchozí bod)
+    val notifyIdeas: Boolean = true,
+    val lastIdeaCommentId: Long = -1,
+    val lastAdminIdeaId: Long = -1,
     // aktualizace
     val notifiedVersionCode: Int = 0,
     val onboardingDone: Boolean = false,
@@ -62,6 +66,9 @@ class SettingsStore(private val context: Context) {
         val adminName = stringPreferencesKey("admin_name")
         val adminNotify = booleanPreferencesKey("admin_notify")
         val lastAdminMsgId = longPreferencesKey("last_admin_msg_id")
+        val notifyIdeas = booleanPreferencesKey("notify_ideas")
+        val lastIdeaCommentId = longPreferencesKey("last_idea_comment_id")
+        val lastAdminIdeaId = longPreferencesKey("last_admin_idea_id")
         val notifiedVersion = intPreferencesKey("notified_version")
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val liveBackground = booleanPreferencesKey("live_background")
@@ -92,6 +99,9 @@ class SettingsStore(private val context: Context) {
             adminName = this[K.adminName],
             adminNotify = this[K.adminNotify] ?: d.adminNotify,
             lastAdminMsgId = this[K.lastAdminMsgId] ?: 0,
+            notifyIdeas = this[K.notifyIdeas] ?: d.notifyIdeas,
+            lastIdeaCommentId = this[K.lastIdeaCommentId] ?: -1,
+            lastAdminIdeaId = this[K.lastAdminIdeaId] ?: -1,
             notifiedVersionCode = this[K.notifiedVersion] ?: 0,
             onboardingDone = this[K.onboardingDone] ?: false,
             liveBackground = this[K.liveBackground] ?: d.liveBackground,
@@ -113,6 +123,7 @@ class SettingsStore(private val context: Context) {
         it[K.userId] = id
         if (name == null) it.remove(K.userName) else it[K.userName] = name
         it[K.lastUserMsgId] = 0
+        it[K.lastIdeaCommentId] = -1
     }
     suspend fun setUserName(name: String) = context.dataStore.edit { it[K.userName] = name }
     suspend fun setNotifyReplies(v: Boolean) = context.dataStore.edit { it[K.notifyReplies] = v }
@@ -124,10 +135,19 @@ class SettingsStore(private val context: Context) {
         if (token == null) it.remove(K.adminToken) else it[K.adminToken] = token
         if (name == null) it.remove(K.adminName) else it[K.adminName] = name
         it[K.lastAdminMsgId] = lastMsgId
+        it[K.lastAdminIdeaId] = -1
     }
     suspend fun setAdminNotify(v: Boolean) = context.dataStore.edit { it[K.adminNotify] = v }
     suspend fun setLastAdminMsgId(id: Long) = context.dataStore.edit {
         if ((it[K.lastAdminMsgId] ?: 0) < id) it[K.lastAdminMsgId] = id
+    }
+
+    suspend fun setNotifyIdeas(v: Boolean) = context.dataStore.edit { it[K.notifyIdeas] = v }
+    suspend fun setLastIdeaCommentId(id: Long) = context.dataStore.edit {
+        if ((it[K.lastIdeaCommentId] ?: -1) < id) it[K.lastIdeaCommentId] = id
+    }
+    suspend fun setLastAdminIdeaId(id: Long) = context.dataStore.edit {
+        if ((it[K.lastAdminIdeaId] ?: -1) < id) it[K.lastAdminIdeaId] = id
     }
 
     suspend fun setNotifiedVersion(code: Int) = context.dataStore.edit { it[K.notifiedVersion] = code }

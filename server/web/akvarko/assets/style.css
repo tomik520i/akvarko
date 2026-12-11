@@ -284,3 +284,50 @@ table.list td, table.list th { padding: 10px 8px; border-bottom: 1px solid #ddf5
   .btn { background: #146a63; }
   body::before { opacity: .35; }
 }
+
+/* ---- fórum „Nápady na vylepšení“ */
+.tabs-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; }
+.tabs-row.small { margin-top: 4px; }
+.chip { display: inline-block; padding: 7px 15px; border-radius: 999px; border: 1px solid #ddf5ff4d; background: #ffffff10;
+  color: var(--text); text-decoration: none; font-size: 14px; transition: background .2s, border-color .2s; }
+.tabs-row.small .chip { padding: 5px 12px; font-size: 13px; }
+.chip:hover { background: #ffffff1f; }
+.chip.on { background: #8ff5e02e; border-color: var(--accent); font-weight: 600; }
+.ideas { display: grid; gap: 14px; margin-top: 16px; }
+.idea { display: grid; grid-template-columns: 62px 1fr; gap: 16px; align-items: start; text-decoration: none; color: inherit; }
+.vote { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 0;
+  border-radius: 20px; background: #ffffff12; border: 1px solid #ddf5ff4d; font-weight: 700; font-size: 17px; }
+.vote span { font-size: 20px; line-height: 1; }
+.vote.big { min-width: 74px; font-size: 20px; }
+.idea h3 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
+.idea p { margin: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.idea .meta, .comment .meta, .idea-detail .meta { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.idea-head { display: flex; gap: 18px; align-items: flex-start; }
+.idea-head h1 { font-size: clamp(24px, 4vw, 34px); margin: 0 0 8px; }
+.idea-body { margin: 18px 0 0; line-height: 1.6; }
+.admin-note { margin-top: 16px; padding: 12px 16px; border-radius: 18px; background: #8ff5e01a; border: 1px solid #8ff5e066; }
+.st { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text);
+  background: #ffffff14; border: 1px solid #ffffff30; }
+.st-planned { background: #64b5f633; border-color: #64b5f6aa; }
+.st-progress { background: #ffcf7033; border-color: #ffcf70aa; }
+.st-done { background: #7ee2a033; border-color: #7ee2a0aa; }
+.st-declined { background: #ff8a8026; border-color: #ff8a8088; }
+h2.sub { font-size: 20px; margin: 30px 0 4px; }
+.comments { display: grid; gap: 10px; margin-top: 12px; }
+.comment { padding: 12px 18px; }
+.comment p { margin: 6px 0 0; }
+.comment .meta { margin-top: 0; }
+.comment.admin { border-color: #8ff5e0aa; background: linear-gradient(135deg, #8ff5e01f, transparent 60%), var(--glass); }
+.comment.system { text-align: center; font-size: 13px; color: var(--muted); padding: 4px; }
+.cta-app { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+.cta-app p { margin: 0; }
+.muted { color: var(--muted); }
+@media (max-width: 560px) {
+  .idea { grid-template-columns: 52px 1fr; gap: 12px; }
+  .idea-head { flex-direction: column; gap: 12px; }
+}
+
+/* odkaz z appky „Stáhnout“ míří sem: stazeni#stahnout */
+.download-card { scroll-margin-top: 96px; }
+.download-card:target { animation: dl-pulse 1.6s ease-out 2; border-color: var(--accent); }
+@keyframes dl-pulse { 0% { box-shadow: var(--glass-depth), 0 0 0 0 #8ff5e0aa; } 100% { box-shadow: var(--glass-depth), 0 0 0 22px #8ff5e000; } }

@@ -6,6 +6,7 @@ declare(strict_types=1);
 // Admin:    hlavička  X-Admin-Token: <token>
 
 require dirname(__DIR__) . '/_lib/bootstrap.php';
+require dirname(__DIR__) . '/_lib/ideas.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -109,6 +110,67 @@ function user_out(array $u): array
         'source'      => $u['source'],
         'created_at'  => akv_iso($u['created_at']),
     ];
+}
+
+function idea_out(array $r, array $voted = [], ?array $u = null): array
+{
+    return [
+        'id'               => (int)$r['id'],
+        'title'            => $r['title'],
+        'body'             => $r['body'],
+        'status'           => $r['status'],
+        'admin_note'       => $r['admin_note'],
+        'votes'            => (int)$r['votes'],
+        'comments'         => (int)$r['comments'],
+        'author'           => $r['public_name'],
+        'mine'             => $u !== null && (int)$r['user_id'] === (int)$u['id'],
+        'voted'            => isset($voted[(int)$r['id']]),
+        'hidden'           => (bool)$r['is_hidden'],
+        'created_at'       => akv_iso($r['created_at']),
+        'last_activity_at' => akv_iso($r['last_activity_at']),
+    ];
+}
+
+function comment_out(array $c, ?array $u = null): array
+{
+    $isAdmin = $c['user_id'] === null;
+    return [
+        'id'         => (int)$c['id'],
+        'idea_id'    => (int)$c['idea_id'],
+        'body'       => $c['body'],
+        'author'     => $isAdmin ? 'Admin' : ($c['public_name'] ?? '?'),
+        'is_admin'   => $isAdmin,
+        'is_system'  => (bool)$c['is_system'],
+        'mine'       => $u !== null && !$isAdmin && (int)$c['user_id'] === (int)$u['id'],
+        'hidden'     => (bool)$c['is_hidden'],
+        'created_at' => akv_iso($c['created_at']),
+    ];
+}
+
+/** Na které z nápadů už uživatel dal lajk: [idea_id => true]. */
+function ideas_voted(PDO $db, ?array $u, array $ids): array
+{
+    if ($u === null || !$ids) {
+        return [];
+    }
+    $in = implode(',', array_map('intval', $ids));
+    $st = $db->prepare("SELECT idea_id FROM idea_votes WHERE user_id = ? AND idea_id IN ($in)");
+    $st->execute([$u['id']]);
+    return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
+}
+
+/** Detail nápadu i s komentáři – odpověď většiny akcí nad nápadem. */
+function idea_detail(PDO $db, int $id, ?array $u, ?array $a): never
+{
+    $i = akv_idea_get($db, $id);
+    if (!$i || ($i['is_hidden'] && !$a)) {
+        fail('not_found', 404, 'Nápad neexistuje nebo byl skrytý.');
+    }
+    out([
+        'ok'       => true,
+        'idea'     => idea_out($i, ideas_voted($db, $u, [$id]), $u),
+        'comments' => array_map(fn($c) => comment_out($c, $u), akv_idea_comments($db, $id, (bool)$a)),
+    ]);
 }
 
 // ---------------------------------------------------------------- routing
@@ -237,6 +299,18 @@ try {
             $st = $db->prepare('SELECT * FROM messages WHERE user_id = ? AND sender = "admin" AND id > ? ORDER BY id ASC LIMIT 50');
             $st->execute([$u['id'], $after]);
             $res['user'] = ['messages' => array_map('msg_out', $st->fetchAll())];
+            // komentáře a změny stavu u mých nápadů (od ostatních)
+            // ideas_after chybí = appka se teprve inicializuje (dostane jen ..._max)
+            if (isset($_GET['ideas_after'])) {
+                $ideasAfter = max(0, (int)$_GET['ideas_after']);
+                $st = $db->prepare('SELECT c.*, u.public_name, i.title AS idea_title FROM idea_comments c
+                                    JOIN ideas i ON i.id = c.idea_id LEFT JOIN users u ON u.id = c.user_id
+                                    WHERE i.user_id = ? AND (c.user_id IS NULL OR c.user_id <> ?) AND c.is_hidden = 0 AND c.id > ?
+                                    ORDER BY c.id ASC LIMIT 20');
+                $st->execute([$u['id'], $u['id'], $ideasAfter]);
+                $res['user']['idea_comments'] = array_map(fn($c) => comment_out($c) + ['idea_title' => $c['idea_title']], $st->fetchAll());
+            }
+            $res['user']['idea_comments_max'] = (int)$db->query('SELECT COALESCE(MAX(id), 0) FROM idea_comments')->fetchColumn();
             $db->prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')->execute([akv_now_utc(), $u['id']]);
         }
         $a = current_admin(false);
@@ -250,10 +324,178 @@ try {
             $res['admin'] = [
                 'messages' => array_map(fn($m) => msg_out($m) + ['user_name' => $m['public_name']], $rows),
                 'unread'   => $unread,
+                'ideas_max' => (int)$db->query('SELECT COALESCE(MAX(id), 0) FROM ideas')->fetchColumn(),
             ];
+            if (isset($_GET['admin_ideas_after'])) {
+                $ideasAfter = max(0, (int)$_GET['admin_ideas_after']);
+                $st = $db->prepare('SELECT i.*, u.public_name FROM ideas i JOIN users u ON u.id = i.user_id WHERE i.id > ? ORDER BY i.id ASC LIMIT 20');
+                $st->execute([$ideasAfter]);
+                $res['admin']['ideas'] = array_map(fn($r) => idea_out($r), $st->fetchAll());
+            }
         }
         $res['version'] = akv_version_info();
         out($res);
+    }
+
+    // ------------------------------------------------------------ nápady (komunitní fórum)
+    if ($path === 'ideas' && $method === 'GET') {
+        $u = current_user(false);
+        $a = current_admin(false);
+        $rows = akv_ideas_list(
+            $db,
+            (string)($_GET['sort'] ?? 'top'),
+            (string)($_GET['status'] ?? 'open'),
+            akv_clean_text((string)($_GET['q'] ?? ''), 80),
+            (bool)$a,
+            (int)($_GET['limit'] ?? 50),
+            (int)($_GET['offset'] ?? 0),
+        );
+        $voted = ideas_voted($db, $u, array_column($rows, 'id'));
+        out(['ok' => true, 'ideas' => array_map(fn($r) => idea_out($r, $voted, $u), $rows)]);
+    }
+
+    if ($path === 'ideas' && $method === 'POST') {
+        $u = current_user();
+        $b = body_json();
+        $title = akv_clean_text((string)($b['title'] ?? ''), 100);
+        $body = akv_clean_text((string)($b['body'] ?? ''), 2000);
+        if (mb_strlen($title) < 4) {
+            fail('short_title', 422, 'Napiš nápad aspoň pár slovy (nadpis min. 4 znaky).');
+        }
+        // stejný nadpis už tu je -> raději lajk
+        $st = $db->prepare('SELECT id FROM ideas WHERE title = ? AND is_hidden = 0 LIMIT 1');
+        $st->execute([$title]);
+        if ($dup = $st->fetchColumn()) {
+            out(['ok' => false, 'error' => 'duplicate', 'message' => 'Takový nápad už tu je – dej mu lajk 👍', 'idea_id' => (int)$dup], 409);
+        }
+        if (!akv_rate_ok('idea_h', 'u' . $u['id'], 5, 3600) || !akv_rate_ok('idea_d', 'u' . $u['id'], 15, 86400)) {
+            fail('rate_limited', 429, 'Dnes už jsi přidal(a) hodně nápadů, zkus to prosím později.');
+        }
+        $now = akv_now_utc();
+        $db->prepare('INSERT INTO ideas (user_id, title, body, created_at, last_activity_at) VALUES (?, ?, ?, ?, ?)')
+           ->execute([$u['id'], $title, $body, $now, $now]);
+        $id = (int)$db->lastInsertId();
+        // autor dává svému nápadu automaticky první lajk
+        $db->prepare('INSERT INTO idea_votes (idea_id, user_id, created_at) VALUES (?, ?, ?)')->execute([$id, $u['id'], $now]);
+        akv_idea_recount($db, $id);
+        idea_detail($db, $id, $u, null);
+    }
+
+    if (preg_match('#^ideas/(\d+)$#', $path, $m) && $method === 'GET') {
+        idea_detail($db, (int)$m[1], current_user(false), current_admin(false));
+    }
+
+    if (preg_match('#^ideas/(\d+)/vote$#', $path, $m) && $method === 'POST') {
+        $u = current_user();
+        $id = (int)$m[1];
+        $i = akv_idea_get($db, $id);
+        if (!$i || $i['is_hidden']) {
+            fail('not_found', 404, 'Nápad neexistuje.');
+        }
+        if (!akv_rate_ok('vote', 'u' . $u['id'], 300, 3600)) {
+            fail('rate_limited', 429, 'Moc lajků najednou, dej si chvilku pauzu 🙂');
+        }
+        $on = (bool)(body_json()['on'] ?? true);
+        if ($on) {
+            $db->prepare('INSERT IGNORE INTO idea_votes (idea_id, user_id, created_at) VALUES (?, ?, ?)')->execute([$id, $u['id'], akv_now_utc()]);
+        } else {
+            $db->prepare('DELETE FROM idea_votes WHERE idea_id = ? AND user_id = ?')->execute([$id, $u['id']]);
+        }
+        akv_idea_recount($db, $id);
+        $votes = (int)$db->query('SELECT votes FROM ideas WHERE id = ' . $id)->fetchColumn();
+        out(['ok' => true, 'votes' => $votes, 'voted' => $on]);
+    }
+
+    if (preg_match('#^ideas/(\d+)/comments$#', $path, $m) && $method === 'POST') {
+        $a = current_admin(false);
+        $u = $a ? current_user(false) : current_user();
+        $id = (int)$m[1];
+        $i = akv_idea_get($db, $id);
+        if (!$i || ($i['is_hidden'] && !$a)) {
+            fail('not_found', 404, 'Nápad neexistuje.');
+        }
+        $body = akv_clean_text((string)(body_json()['body'] ?? ''), 1500);
+        if (mb_strlen($body) < 1) {
+            fail('empty', 422, 'Komentář je prázdný.');
+        }
+        if (!$a && !akv_rate_ok('comment', 'u' . $u['id'], 20, 3600)) {
+            fail('rate_limited', 429, 'Moc komentářů za hodinu, zkus to prosím později.');
+        }
+        $now = akv_now_utc();
+        $db->prepare('INSERT INTO idea_comments (idea_id, user_id, admin_id, body, created_at) VALUES (?, ?, ?, ?, ?)')
+           ->execute([$id, $a ? null : $u['id'], $a ? $a['id'] : null, $body, $now]);
+        $db->prepare('UPDATE ideas SET last_activity_at = ? WHERE id = ?')->execute([$now, $id]);
+        akv_idea_recount($db, $id);
+        idea_detail($db, $id, $u, $a);
+    }
+
+    if (preg_match('#^ideas/(\d+)/delete$#', $path, $m) && $method === 'POST') {
+        $a = current_admin(false);
+        $u = $a ? current_user(false) : current_user();
+        $i = akv_idea_get($db, (int)$m[1]);
+        if (!$i) {
+            fail('not_found', 404, 'Nápad neexistuje.');
+        }
+        if (!$a && (int)$i['user_id'] !== (int)$u['id']) {
+            fail('forbidden', 403, 'Smazat můžeš jen svůj nápad.');
+        }
+        $db->prepare('DELETE FROM ideas WHERE id = ?')->execute([(int)$i['id']]);
+        out(['ok' => true]);
+    }
+
+    if (preg_match('#^comments/(\d+)/delete$#', $path, $m) && $method === 'POST') {
+        $a = current_admin(false);
+        $u = $a ? current_user(false) : current_user();
+        $st = $db->prepare('SELECT * FROM idea_comments WHERE id = ?');
+        $st->execute([(int)$m[1]]);
+        $c = $st->fetch();
+        if (!$c) {
+            fail('not_found', 404, 'Komentář neexistuje.');
+        }
+        if (!$a && ($c['user_id'] === null || (int)$c['user_id'] !== (int)$u['id'])) {
+            fail('forbidden', 403, 'Smazat můžeš jen svůj komentář.');
+        }
+        $db->prepare('DELETE FROM idea_comments WHERE id = ?')->execute([(int)$c['id']]);
+        akv_idea_recount($db, (int)$c['idea_id']);
+        idea_detail($db, (int)$c['idea_id'], $u, $a);
+    }
+
+    // admin: stav, poznámka, skrytí nápadu
+    if (preg_match('#^admin/ideas/(\d+)$#', $path, $m) && $method === 'POST') {
+        $a = current_admin();
+        $id = (int)$m[1];
+        $i = akv_idea_get($db, $id);
+        if (!$i) {
+            fail('not_found', 404, 'Nápad neexistuje.');
+        }
+        $b = body_json();
+        $now = akv_now_utc();
+        if (isset($b['status']) && isset(AKV_IDEA_STATUS[$b['status']]) && $b['status'] !== $i['status']) {
+            $db->prepare('UPDATE ideas SET status = ?, last_activity_at = ? WHERE id = ?')->execute([$b['status'], $now, $id]);
+            $db->prepare('INSERT INTO idea_comments (idea_id, admin_id, body, is_system, created_at) VALUES (?, ?, ?, 1, ?)')
+               ->execute([$id, $a['id'], 'Stav změněn na ' . akv_idea_status_label((string)$b['status']), $now]);
+        }
+        if (array_key_exists('admin_note', $b)) {
+            $note = akv_clean_text((string)$b['admin_note'], 500);
+            $db->prepare('UPDATE ideas SET admin_note = ? WHERE id = ?')->execute([$note !== '' ? $note : null, $id]);
+        }
+        if (array_key_exists('hidden', $b)) {
+            $db->prepare('UPDATE ideas SET is_hidden = ? WHERE id = ?')->execute([$b['hidden'] ? 1 : 0, $id]);
+        }
+        idea_detail($db, $id, current_user(false), $a);
+    }
+
+    if (preg_match('#^admin/comments/(\d+)$#', $path, $m) && $method === 'POST') {
+        $a = current_admin();
+        $st = $db->prepare('SELECT idea_id FROM idea_comments WHERE id = ?');
+        $st->execute([(int)$m[1]]);
+        $ideaId = (int)$st->fetchColumn();
+        if (!$ideaId) {
+            fail('not_found', 404, 'Komentář neexistuje.');
+        }
+        $db->prepare('UPDATE idea_comments SET is_hidden = ? WHERE id = ?')->execute([(body_json()['hidden'] ?? true) ? 1 : 0, (int)$m[1]]);
+        akv_idea_recount($db, $ideaId);
+        idea_detail($db, $ideaId, current_user(false), $a);
     }
 
     // ------------------------------------------------------------ admin

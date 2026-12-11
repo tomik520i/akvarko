@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- JEN DEBUG build: povolí i nešifrované spojení (API přes domácí síť při testování v emulátoru,
+     viz akv.debugApiBase v local.properties). Vydávaná verze používá src/main – jen HTTPS. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

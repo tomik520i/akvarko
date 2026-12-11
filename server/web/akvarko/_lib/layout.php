@@ -12,10 +12,11 @@ function akv_page_start(string $title, string $active = '', bool $narrow = true,
     $nav = [
         ''          => 'Úvod',
         'druhy'     => 'Ryby',
+        'napady'    => 'Nápady',
         'stazeni'   => 'Stažení',
         'feedback'  => 'Napiš nám',
     ];
-    $v = '7';
+    $v = '9';
     ?><!DOCTYPE html>
 <html lang="cs">
 <head>

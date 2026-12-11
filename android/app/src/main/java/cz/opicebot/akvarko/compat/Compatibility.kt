@@ -119,6 +119,18 @@ object Compatibility {
             }
         }
 
+        // --- obojživelníci (axolotl) patří do samostatného akvária
+        for (a in all.filter { it.isAmphibian }) {
+            val fish = all.filter { it.isFish }
+            if (fish.isNotEmpty()) {
+                issues += Issue(
+                    Level.BAD, "${a.cz} a ryby nejdou dohromady",
+                    "Ryby mu okusují jemné žábry a stresují ho, menší ryby naopak sám sežere. Axolotl patří do samostatného studeného akvária.",
+                    setOf(a.id) + fish.map { it.id },
+                )
+            }
+        }
+
         // --- okusovači ploutví
         for (n in all.filter { it.nip }) {
             for (v in all.filter { it.longFins && it.id != n.id }) {
@@ -165,7 +177,7 @@ object Compatibility {
         }
 
         // --- zatížení (hrubý odhad: cca 1 cm ryby na 1,5 l pro malé ryby)
-        val cm = items.filter { it.species.isFish }.sumOf { it.count * it.species.size }
+        val cm = items.filter { it.species.isFish || it.species.isAmphibian }.sumOf { it.count * it.species.size }
         val load = if (volumeL > 0) (cm / (volumeL * 1.5) * 100).roundToInt() else 0
         if (load > 150) {
             issues += Issue(Level.BAD, "Přerybněno (odhad $load %)", "Na $volumeL l je ryb hodně. Zvaž větší akvárium nebo menší osádku.", emptySet())
@@ -196,7 +208,7 @@ object Compatibility {
 
     /** Návrh krmení podle osádky: počet krmení denně. */
     fun suggestedFeedingsPerDay(stock: List<StockItem>): Int {
-        val fish = stock.filter { it.species.isFish && it.count > 0 }
+        val fish = stock.filter { (it.species.isFish || it.species.isAmphibian) && it.count > 0 }
         if (fish.isEmpty()) return 1
         return fish.maxOf { it.species.feed }.coerceIn(1, 3)
     }

@@ -57,6 +57,24 @@ class PollWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 store.setLastAdminMsgId(msgs.maxOf { it.id })
             }
 
+            // fórum nápadů – při prvním pollu jen nastavit výchozí bod (žádná lavina notifikací)
+            r.user?.let { pu ->
+                if (before.lastIdeaCommentId < 0) {
+                    store.setLastIdeaCommentId(pu.ideaCommentsMax)
+                } else if (pu.ideaComments.isNotEmpty()) {
+                    if (before.notifyIdeas) Notifications.showIdeaActivity(context, pu.ideaComments)
+                    store.setLastIdeaCommentId(pu.ideaComments.maxOf { it.id })
+                }
+            }
+            r.admin?.let { pa ->
+                if (before.lastAdminIdeaId < 0) {
+                    store.setLastAdminIdeaId(pa.ideasMax)
+                } else if (pa.ideas.isNotEmpty()) {
+                    if (before.adminNotify) Notifications.showAdminNewIdeas(context, pa.ideas)
+                    store.setLastAdminIdeaId(pa.ideas.maxOf { it.id })
+                }
+            }
+
             r.version?.let { v ->
                 if (v.versionCode > BuildConfig.VERSION_CODE && v.versionCode > before.notifiedVersionCode) {
                     Notifications.showUpdate(context, v, BuildConfig.WEB_BASE)

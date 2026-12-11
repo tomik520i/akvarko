@@ -10,7 +10,7 @@ akv_page_start('Stažení a návod k instalaci', 'stazeni');
 <p class="lead">Jeden instalační soubor pro všechny telefony a tablety s Androidem 8 a novějším.</p>
 
 <?php if ($v && !empty($v['apk'])): ?>
-  <div class="card">
+  <div class="card download-card" id="stahnout">
     <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
       <img src="/akvarko/assets/logo.svg" alt="" width="64" height="64" style="filter:drop-shadow(0 4px 10px #0006)">
       <div style="flex:1;min-width:200px">

@@ -12,7 +12,7 @@ data class Species(
     val cz: String,
     val aka: List<String> = emptyList(),
     val group: String,
-    val kind: String = "fish",          // fish | shrimp | snail
+    val kind: String = "fish",          // fish | shrimp | snail | amphibian (axolotl)
     val tMin: Double,
     val tMax: Double,
     val phMin: Double,
@@ -35,6 +35,7 @@ data class Species(
     val isFish get() = kind == "fish"
     val isShrimp get() = kind == "shrimp"
     val isSnail get() = kind == "snail"
+    val isAmphibian get() = kind == "amphibian"
 
     val temperLabel
         get() = when (temper) {

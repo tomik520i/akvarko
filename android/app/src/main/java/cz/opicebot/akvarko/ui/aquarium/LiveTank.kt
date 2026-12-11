@@ -81,6 +81,10 @@ private fun quipFor(s: Swimmer, rnd: Random): String {
         id.startsWith("poecilia") || id.startsWith("xiphophorus") -> listOf("mám nejhezčí ocásek 🌈", "rodina se zase rozrostla 👶")
         id.startsWith("carinotetraodon") -> listOf("šnečky bych si dal 🐌😋", "nafouknu se! 🎈")
         id.startsWith("carassius") -> listOf("splním ti tři přání… možná ⭐", "jsem zlatá, jasně 😎")
+        s.kind == "amphibian" -> listOf(
+            "usmívám se, protože můžu 😊", "moje žábry jsou korunka 👑", "kdyby něco, dorostu si nohu 🦎✨",
+            "studená voda je nejlepší ❄️", "nejsem ryba, jsem dráček 🐉", "žížalu? 🪱😋",
+        )
         s.layer == "D" -> listOf("tady dole je klid 🪨")
         else -> emptyList()
     }
@@ -88,6 +92,7 @@ private fun quipFor(s: Swimmer, rnd: Random): String {
 }
 
 private fun bandFor(layer: String, kind: String): ClosedFloatingPointRange<Float> = when {
+    kind == "amphibian" -> 0.76f..0.82f
     kind != "fish" -> 0.80f..0.84f
     layer == "H" -> 0.14f..0.32f
     layer == "D" -> 0.66f..0.80f
@@ -120,6 +125,7 @@ fun LiveTank(items: List<StockItem>, feedSignal: Int, modifier: Modifier = Modif
             val lenDp = when (s.kind) {
                 "shrimp" -> 14f
                 "snail" -> 12f
+                "amphibian" -> 44f
                 else -> (9f + sqrt(s.size.toFloat()) * 5f).coerceIn(14f, 38f)
             }
             List(n) {
@@ -127,6 +133,7 @@ fun LiveTank(items: List<StockItem>, feedSignal: Int, modifier: Modifier = Modif
                 val speed = when (s.kind) {
                     "snail" -> 0.006f
                     "shrimp" -> 0.02f
+                    "amphibian" -> 0.018f + rnd.nextFloat() * 0.01f
                     else -> 0.05f + rnd.nextFloat() * 0.05f
                 }
                 val v = if (rnd.nextBoolean()) speed else -speed
@@ -268,7 +275,7 @@ private fun step(swimmers: List<Swimmer>, flakes: MutableList<Particle>, bubbles
     swimmers.forEach { s ->
         val band = bandFor(s.layer, s.kind)
         // ryby jdou po krmení
-        val food = if (s.kind == "fish") flakes.minByOrNull { hypot(it.x - s.x, it.y - s.y) } else null
+        val food = if (s.kind == "fish" || s.kind == "amphibian") flakes.minByOrNull { hypot(it.x - s.x, it.y - s.y) } else null
         if (food != null) {
             val dx = food.x - s.x
             s.targetVx = (dx * 1.6f).coerceIn(-0.22f, 0.22f)
@@ -334,6 +341,7 @@ internal fun DrawScope.drawFish(c: Offset, len: Float, look: FishLook, dir: Floa
         FishShape.LONG -> 0.22f
         FishShape.BOTTOM -> 0.38f
         FishShape.NORMAL -> 0.44f
+        FishShape.AXOLOTL -> return drawAxolotl(c, len, look, dir, wag)
     }
     val longFins = look.shape == FishShape.TALL || look.pattern == FishPattern.VEIL
     withTransform({ translate(c.x, c.y); scale(dir, 1f, Offset.Zero) }) {
@@ -393,6 +401,72 @@ internal fun DrawScope.drawFish(c: Offset, len: Float, look: FishLook, dir: Floa
     }
 }
 
+/** Axolotl: široká hlava s úsměvem, věneček žaber, nožičky a ploutevní lem ocasu. */
+internal fun DrawScope.drawAxolotl(c: Offset, len: Float, look: FishLook, dir: Float, wag: Float) {
+    val body = look.body
+    val gill = look.accent
+    val round = androidx.compose.ui.graphics.StrokeCap.Round
+    withTransform({ translate(c.x, c.y); scale(dir, 1f, Offset.Zero) }) {
+        // nožičky na vzdálenější straně (tmavší)
+        val farLeg = darken(body, 0.18f)
+        drawLine(farLeg, Offset(len * 0.1f, len * 0.04f), Offset(len * 0.16f + wag * len * 0.02f, len * 0.15f), len * 0.05f, round)
+        drawLine(farLeg, Offset(-len * 0.2f, len * 0.04f), Offset(-len * 0.15f - wag * len * 0.02f, len * 0.15f), len * 0.05f, round)
+        // ocas s lemem (vlní se)
+        val tip = Offset(-len * 0.58f, wag * len * 0.07f)
+        val fin = Path().apply {
+            moveTo(-len * 0.05f, -len * 0.1f)
+            quadraticTo(-len * 0.35f, -len * 0.16f, tip.x, tip.y)
+            quadraticTo(-len * 0.35f, len * 0.1f, -len * 0.18f, len * 0.06f)
+            close()
+        }
+        drawPath(fin, lighten(body, 0.35f).copy(alpha = 0.75f))
+        val tail = Path().apply {
+            moveTo(-len * 0.14f, -len * 0.07f)
+            quadraticTo(-len * 0.4f, -len * 0.06f, tip.x, tip.y)
+            quadraticTo(-len * 0.4f, len * 0.04f, -len * 0.14f, len * 0.07f)
+            close()
+        }
+        drawPath(tail, body)
+        // tělo
+        drawOval(
+            Brush.verticalGradient(listOf(lighten(body, 0.3f), body, darken(body, 0.15f)), -len * 0.11f, len * 0.11f),
+            Offset(-len * 0.3f, -len * 0.11f), Size(len * 0.52f, len * 0.22f),
+        )
+        // nožičky na bližší straně
+        drawLine(body, Offset(len * 0.08f, len * 0.06f), Offset(len * 0.04f - wag * len * 0.02f, len * 0.17f), len * 0.055f, round)
+        drawLine(body, Offset(-len * 0.22f, len * 0.06f), Offset(-len * 0.27f + wag * len * 0.02f, len * 0.17f), len * 0.055f, round)
+        // žábry – „péřové“ větvičky za hlavou: tři nahoru/dozadu, jedna dolů (vzdálenější, tmavší)
+        val gills = listOf(-1.8f to 0.22f, -2.3f to 0.21f, -2.8f to 0.18f, 2.75f to 0.15f)
+        gills.forEachIndexed { i, (angle, l0) ->
+            val a = angle + wag * 0.08f
+            val color = if (i == 3) darken(gill, 0.2f) else gill
+            val from = Offset(len * 0.16f, if (i == 3) len * 0.04f else -len * 0.05f + i * len * 0.02f)
+            val l = len * l0
+            val to = Offset(from.x + kotlin.math.cos(a) * l, from.y + kotlin.math.sin(a) * l)
+            drawLine(color, from, to, len * 0.034f, round)
+            for (k in 1..4) {
+                val p = Offset(from.x + (to.x - from.x) * k / 4.4f, from.y + (to.y - from.y) * k / 4.4f)
+                drawCircle(color.copy(alpha = 0.9f), len * 0.024f, p)
+            }
+        }
+        // hlava
+        drawOval(
+            Brush.verticalGradient(listOf(lighten(body, 0.35f), body), -len * 0.13f, len * 0.13f),
+            Offset(len * 0.1f, -len * 0.13f), Size(len * 0.33f, len * 0.25f),
+        )
+        // oko a úsměv
+        drawCircle(Color(0xFF1B1B2A), len * 0.026f, Offset(len * 0.33f, -len * 0.045f))
+        drawCircle(Color.White, len * 0.009f, Offset(len * 0.338f, -len * 0.053f))
+        val smile = Path().apply {
+            moveTo(len * 0.3f, len * 0.04f)
+            quadraticTo(len * 0.37f, len * 0.085f, len * 0.425f, len * 0.025f)
+        }
+        drawPath(smile, darken(body, 0.35f), style = Stroke(len * 0.016f, cap = round))
+        // tvářičky
+        drawCircle(Color(0xFFFF6F91).copy(alpha = 0.35f), len * 0.025f, Offset(len * 0.29f, len * 0.025f))
+    }
+}
+
 internal fun DrawScope.drawShrimp(c: Offset, len: Float, color: Color, dir: Float) {
     withTransform({ translate(c.x, c.y); scale(dir, 1f, Offset.Zero) }) {
         val body = Path().apply {
@@ -416,7 +490,7 @@ internal fun DrawScope.drawSnail(c: Offset, len: Float, color: Color, accent: Co
 internal fun lighten(c: Color, f: Float) = Color(c.red + (1 - c.red) * f, c.green + (1 - c.green) * f, c.blue + (1 - c.blue) * f, c.alpha)
 internal fun darken(c: Color, f: Float) = Color(c.red * (1 - f), c.green * (1 - f), c.blue * (1 - f), c.alpha)
 
-internal enum class FishShape { NORMAL, TALL, LONG, BOTTOM }
+internal enum class FishShape { NORMAL, TALL, LONG, BOTTOM, AXOLOTL }
 internal enum class FishPattern { NONE, STRIPE, NEON, CARDINAL, BARS, SPOTS, BELLY, TAIL, VEIL, TRIANGLE }
 
 internal class FishLook(val body: Color, val accent: Color, val pattern: FishPattern = FishPattern.NONE, val shape: FishShape = FishShape.NORMAL)
@@ -433,6 +507,7 @@ private val LOOKS: Map<String, FishLook> = mapOf(
     "betta-splendens" to look(0xFFD7263D, 0xFF9E1030, FishPattern.VEIL),
     "boraras-brigittae" to look(0xFFF0603C, 0xFF8B1A1A, FishPattern.STRIPE),
     "carassius-auratus" to look(0xFFFF9A1F, 0xFFFFD27A, FishPattern.TAIL),
+    "ambystoma-mexicanum" to look(0xFFF7B3C4, 0xFFE0466F, FishPattern.NONE, FishShape.AXOLOTL),
     "caridina-multidentata" to look(0xFFB8C4C0, 0xFF6E7F7A),
     "carinotetraodon-travancoricus" to look(0xFFE8C34A, 0xFF4A4426, FishPattern.SPOTS, FishShape.TALL),
     "chromobotia-macracanthus" to look(0xFFF28C1E, 0xFF1A1A1A, FishPattern.BARS),
