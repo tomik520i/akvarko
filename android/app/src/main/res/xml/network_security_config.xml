@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jen šifrované spojení (HTTPS) a jen certifikáty, kterým věří systém.
+     Android 9+ to tak má sám, tohle to zajistí i na Androidu 8. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

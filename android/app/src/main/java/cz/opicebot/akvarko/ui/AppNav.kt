@@ -78,6 +78,7 @@ import cz.opicebot.akvarko.ui.glass.LocalBackdrop
 import cz.opicebot.akvarko.ui.glass.LocalNavInset
 import cz.opicebot.akvarko.ui.glass.NavItem
 import cz.opicebot.akvarko.ui.glass.OceanBackground
+import cz.opicebot.akvarko.ui.glass.nightAmount
 import cz.opicebot.akvarko.ui.messages.AdminThreadScreen
 import cz.opicebot.akvarko.ui.messages.MessagesScreen
 import cz.opicebot.akvarko.ui.settings.SettingsScreen
@@ -121,6 +122,21 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
     val animate = liveOn && !reduceMotion
+    // noc v akváriu = tiché hodiny z nastavení (bez tichého režimu 22:00–7:00)
+    val nightTarget by androidx.compose.runtime.produceState(0f, settings?.liveBackground, settings?.quietEnabled, settings?.quietFrom, settings?.quietTo) {
+        while (true) {
+            val st = settings
+            val t = java.time.LocalTime.now()
+            value = if (st == null || !st.liveBackground) 0f else nightAmount(
+                t.hour * 60 + t.minute,
+                if (st.quietEnabled) st.quietFrom else 22 * 60,
+                if (st.quietEnabled) st.quietTo else 7 * 60,
+            )
+            delay(60_000)
+        }
+    }
+    val night by androidx.compose.animation.core.animateFloatAsState(nightTarget, androidx.compose.animation.core.tween(4000), label = "night")
+    val nightNow = androidx.compose.runtime.rememberUpdatedState(night)
     LaunchedEffect(stock) {
         val sp = AppGraph.species
         val counts = stock.groupBy { it.speciesId }.mapNotNull { (id, list) ->
@@ -145,7 +161,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                 withFrameNanos { now ->
                     val dt = if (last == 0L) 0.016f else ((now - last) / 1e9f).coerceAtMost(0.05f)
                     last = now
-                    life.step(dt)
+                    life.step(dt * (1f - 0.5f * nightNow.value)) // v noci rybky zpomalí
                     // překreslovat ~30× za sekundu: skla nad pozadím se pak nepřepočítávají zbytečně často
                     acc += dt
                     if (acc >= 0.033f) { acc = 0f; life.frame = now }
@@ -228,7 +244,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
     ) {
         // pozadí, které lámou všechna skla: statická scéna + živé rybky
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-            OceanBackground(Modifier.fillMaxSize().graphicsLayer())
+            OceanBackground(Modifier.fillMaxSize().graphicsLayer(), night = night)
             OceanLifeLayer(life, enabled = liveOn, modifier = Modifier.fillMaxSize())
         }
 

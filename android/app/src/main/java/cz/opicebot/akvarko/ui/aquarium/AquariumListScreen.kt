@@ -78,6 +78,8 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
     val feedTimes by dao.observeAllFeedTimes().collectAsStateWithLifecycle(initialValue = emptyList())
     val fedLog by dao.observeFedLog().collectAsStateWithLifecycle(initialValue = emptyList())
     var showCreate by rememberSaveable { mutableStateOf(false) }
+    val (canNotify, recheckNotify) = rememberCanNotify()
+    val newVersion = rememberNewVersion()
 
     GlassPage(
         title = "Moje akvária",
@@ -102,18 +104,23 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                     Text("Založit akvárium", fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(28.dp))
+                newVersion?.let { UpdateBanner(it); Spacer(Modifier.height(14.dp)) }
                 PlayHint()
             }
             else -> LazyColumn(
                 contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 88.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                if (newVersion != null) item(key = "update") { UpdateBanner(newVersion) }
+                if (!canNotify && feedTimes.any { it.enabled }) item(key = "notif") { NotificationsOffBanner(recheckNotify) }
                 items(list, key = { it.id }) { a ->
                     val entries = stock.filter { it.aquariumId == a.id }
                     val items = AquariumActions.stockItems(entries)
                     val report = remember(a, entries) { Compatibility.analyze(a.volumeL, a.targetTemp, items) }
                     val next = feedTimes.filter { it.aquariumId == a.id }.mapNotNull { FeedScheduler.nextTrigger(it) }.minOrNull()
                     val lastFed = fedLog.firstOrNull { it.aquariumId == a.id }
+                    val fedTimes = fedLog.filter { it.aquariumId == a.id }.map { it.at }
+                    val streak = feedStreak(fedTimes)
                     AquariumCard(
                         a = a,
                         fishCount = items.filter { it.species.isFish }.sumOf { it.count },
@@ -122,8 +129,15 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                         level = report.level,
                         nextFeed = next?.let { dayTimeLabel(it) },
                         lastFed = lastFed?.let { agoLabel(it.at) },
+                        streak = streak,
                         onOpen = { onOpen(a.id) },
-                        onFed = { scope.launch { FeedScheduler.markFed(context, a.id) } },
+                        onFed = {
+                            val after = feedStreak(fedTimes + System.currentTimeMillis())
+                            scope.launch { FeedScheduler.markFed(context, a.id) }
+                            if (after > streak && after in STREAK_MILESTONES) {
+                                android.widget.Toast.makeText(context, "🔥 ${after} ${daysCz(after)} v řadě! Rybky ti děkují 🐟", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        },
                     )
                 }
                 item(key = "hint") { PlayHint() }
@@ -155,6 +169,7 @@ private fun AquariumCard(
     level: cz.opicebot.akvarko.compat.Level,
     nextFeed: String?,
     lastFed: String?,
+    streak: Int,
     onOpen: () -> Unit,
     onFed: () -> Unit,
 ) {
@@ -198,6 +213,15 @@ private fun AquariumCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (streak >= 2) {
+                        Text(
+                            "🔥 $streak ${daysCz(streak)} v řadě",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFF7043),
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
                 GlassButton(onClick = onFed, tint = MaterialTheme.colorScheme.primary, height = 44.dp) {
                     Icon(Icons.Default.Check, null, Modifier.size(18.dp))

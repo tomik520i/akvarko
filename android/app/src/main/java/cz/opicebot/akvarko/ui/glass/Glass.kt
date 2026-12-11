@@ -337,7 +337,7 @@ fun GlassNavBar(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, mo
  * Je statická (žádná nekonečná animace) – skla ji jen lámou při scrollu, šetří to baterii.
  */
 @Composable
-fun OceanBackground(modifier: Modifier = Modifier) {
+fun OceanBackground(modifier: Modifier = Modifier, night: Float = 0f) {
     val dark = isSystemInDarkTheme()
     val bubbles = remember { List(46) { Triple(Random(it * 31 + 7).nextFloat(), Random(it * 17 + 3).nextFloat(), Random(it * 13 + 1).nextFloat()) } }
     Canvas(modifier) {
@@ -392,7 +392,29 @@ fun OceanBackground(modifier: Modifier = Modifier) {
             lineTo(w, h); lineTo(0f, h); close()
         }
         drawPath(sand, Brush.verticalGradient(if (dark) listOf(Color(0xFF5C4A2E), Color(0xFF2E2416)) else listOf(Color(0xFFE8D3A2), Color(0xFFC9A96A)), h * 0.9f, h))
+        // noc 🌙 (tichý režim): voda ztmavne a nad hladinou vykoukne měsíc
+        if (night > 0.01f) {
+            drawRect(Color(0xFF020A1C).copy(alpha = 0.42f * night))
+            val mc = Offset(w * 0.8f, h * 0.075f)
+            val glow = w * 0.42f
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFDDEBFF).copy(alpha = 0.30f * night), Color.Transparent), mc, glow), glow, mc)
+            drawCircle(Color(0xFFF4F8FF).copy(alpha = 0.88f * night), w * 0.055f, mc)
+            drawCircle(Color(0xFFC9D6E8).copy(alpha = 0.7f * night), w * 0.012f, mc + Offset(-w * 0.018f, -w * 0.01f))
+            drawCircle(Color(0xFFC9D6E8).copy(alpha = 0.6f * night), w * 0.008f, mc + Offset(w * 0.02f, w * 0.016f))
+        }
     }
+}
+
+/**
+ * Jak moc je „noc“ (0..1) v minutě [minute] dne pro okno [from]–[to] (může jít přes půlnoc).
+ * Na začátku a konci okna se 45 minut plynule stmívá / rozednívá.
+ */
+internal fun nightAmount(minute: Int, from: Int, to: Int, fade: Int = 45): Float {
+    val inside = if (from <= to) minute in from until to else (minute >= from || minute < to)
+    if (!inside || from == to) return 0f
+    val sinceStart = (minute - from + 1440) % 1440
+    val untilEnd = (to - minute + 1440) % 1440
+    return (minOf(sinceStart, untilEnd).toFloat() / fade).coerceIn(0f, 1f)
 }
 
 /** Nadpis sekce přímo na vodě. */

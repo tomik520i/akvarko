@@ -1,7 +1,7 @@
-První testovací verze
-Zrcadlo akvária – akvária, ryby a jejich počty
-Připomínky krmení s tlačítky Nakrmeno a Odložit
-Kontrola kompatibility ryb (teplota, pH, dravci, hejna, objem)
-Databáze 56 druhů s fotkami
-Vzhled „tekuté sklo“ a živé pozadí s rybkami – i se zlatou rybkou
-Zprávy adminovi přímo z appky
+Ťukni na rybku v živém akváriu – představí se a něco ti řekne 🐟
+Série krmení 🔥 – kolik dní v řadě máš nakrmeno (a malá oslava při milnících)
+Noc v akváriu 🌙 – v tichých hodinách se setmí a rybky zpomalí
+Upozornění, když jsou vypnuté notifikace a připomínky by nepřišly
+Upozornění na novou verzi přímo v appce
+Karta „Podpoř Akvárko“ v Nastavení ❤️
+Lepší zabezpečení: přihlašovací tokeny se nezálohují do cloudu, jen šifrované spojení

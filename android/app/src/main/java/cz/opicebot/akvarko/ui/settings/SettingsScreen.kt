@@ -114,7 +114,7 @@ fun SettingsScreen() {
             SettingCard {
                 ToggleRow(
                     "Rybky v pozadí",
-                    "Ťukni do vody a uplavou, podrž prst a nasypeš krmení. Vypnutím ušetříš trochu baterie.",
+                    "Ťukni do vody a uplavou, podrž prst a nasypeš krmení. V tichých hodinách se v akváriu setmí a rybky zpomalí 🌙. Vypnutím ušetříš trochu baterie.",
                     s.liveBackground,
                 ) { scope.launch { store.setLiveBackground(it) } }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {

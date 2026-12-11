@@ -100,8 +100,22 @@ class FeedActionReceiver : BroadcastReceiver() {
 
 /** Po restartu / aktualizaci / změně času znovu naplánovat alarmy. */
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = runAsync {
-        FeedScheduler.rescheduleAll(context)
-        cz.opicebot.akvarko.sync.PollWorker.schedulePeriodic(context)
+    override fun onReceive(context: Context, intent: Intent) {
+        // přijímač musí být „exported“ kvůli systému – reagujeme jen na systémové události
+        if (intent.action !in SYSTEM_ACTIONS) return
+        runAsync {
+            FeedScheduler.rescheduleAll(context)
+            cz.opicebot.akvarko.sync.PollWorker.schedulePeriodic(context)
+        }
+    }
+
+    private companion object {
+        val SYSTEM_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
+        )
     }
 }

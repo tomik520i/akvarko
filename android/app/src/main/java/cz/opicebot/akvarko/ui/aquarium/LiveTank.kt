@@ -22,6 +22,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.withFrameNanos
@@ -34,6 +44,7 @@ import kotlin.random.Random
 
 private class Swimmer(
     val speciesId: String,
+    val name: String,
     val kind: String,      // fish | shrimp | snail
     val layer: String,     // H | M | D
     val len: Float,        // délka v px
@@ -47,6 +58,34 @@ private class Swimmer(
 )
 
 private class Particle(var x: Float, var y: Float, var vy: Float, var life: Float, val r: Float)
+
+/** Bublina se jménem nad rybkou, na kterou se ťuklo. */
+private class Label(val s: Swimmer, val title: String, val quip: String, var life: Float)
+
+private val QUIPS = listOf(
+    "blub blub 🫧", "ahoj! 👋", "máš krmení? 🍤", "plavu, plavu…", "nech mě, mám práci 🙈",
+    "dneska je voda super 💧", "ťuk ťuk… kdo je tam? 👀", "pst, spím s otevřenýma očima 😴",
+)
+
+private fun quipFor(s: Swimmer, rnd: Random): String {
+    val id = s.speciesId
+    val special = when {
+        s.kind == "snail" -> listOf("spěchám… pomalu 🐌", "tady jsem doma 🏠", "uklízím sklo ✨")
+        s.kind == "shrimp" -> listOf("uklízím, nerušit 🧹", "našla jsem drobek! 🦐", "jsem malá, ale šikovná 💪")
+        id.startsWith("betta") -> listOf("jsem tu šéf 👑", "koukej, jaké mám ploutve 💃")
+        id.startsWith("pterophyllum") || id.startsWith("symphysodon") -> listOf("jsem tu nejelegantnější 💅", "královna akvária 👑")
+        id.startsWith("paracheirodon") -> listOf("svítím, i když je den ✨", "kde je zbytek hejna? 🐟🐟")
+        id.startsWith("corydoras") -> listOf("hledám drobky na dně 🔎", "mrk! 😉")
+        id.startsWith("ancistrus") || id.startsWith("otocinclus") -> listOf("řasy mňam 🌿", "přisátá a spokojená 😌")
+        id.startsWith("danio") -> listOf("závod? 🏁", "nestíháš, co? 💨")
+        id.startsWith("poecilia") || id.startsWith("xiphophorus") -> listOf("mám nejhezčí ocásek 🌈", "rodina se zase rozrostla 👶")
+        id.startsWith("carinotetraodon") -> listOf("šnečky bych si dal 🐌😋", "nafouknu se! 🎈")
+        id.startsWith("carassius") -> listOf("splním ti tři přání… možná ⭐", "jsem zlatá, jasně 😎")
+        s.layer == "D" -> listOf("tady dole je klid 🪨")
+        else -> emptyList()
+    }
+    return (QUIPS + special + special).random(rnd)
+}
 
 private fun bandFor(layer: String, kind: String): ClosedFloatingPointRange<Float> = when {
     kind != "fish" -> 0.80f..0.84f
@@ -92,7 +131,7 @@ fun LiveTank(items: List<StockItem>, feedSignal: Int, modifier: Modifier = Modif
                 }
                 val v = if (rnd.nextBoolean()) speed else -speed
                 Swimmer(
-                    speciesId = s.id, kind = s.kind, layer = s.layer,
+                    speciesId = s.id, name = s.cz.substringBefore(" ("), kind = s.kind, layer = s.layer,
                     len = with(density) { lenDp.dp.toPx() },
                     x = 0.08f + rnd.nextFloat() * 0.84f,
                     baseY = band.start + rnd.nextFloat() * (band.endInclusive - band.start),
@@ -103,6 +142,8 @@ fun LiveTank(items: List<StockItem>, feedSignal: Int, modifier: Modifier = Modif
     }
     val bubbles = remember { mutableListOf<Particle>() }
     val flakes = remember { mutableListOf<Particle>() }
+    val labels = remember(key) { mutableListOf<Label>() }
+    val textMeasurer = rememberTextMeasurer()
 
     // krmení
     LaunchedEffect(feedSignal) {
@@ -123,6 +164,7 @@ fun LiveTank(items: List<StockItem>, feedSignal: Int, modifier: Modifier = Modif
                     last = now
                     t += dt
                     step(swimmers, flakes, bubbles, dt, t, rnd)
+                    labels.removeAll { l -> l.life -= dt; l.life <= 0f }
                     frame.longValue = now
                 }
             }
@@ -134,6 +176,20 @@ fun LiveTank(items: List<StockItem>, feedSignal: Int, modifier: Modifier = Modif
             detectTapGestures { pos ->
                 val px = pos.x / size.width
                 val py = pos.y / size.height
+                // ťuknutí přímo na rybku = představí se
+                fun distPx(s: Swimmer) = hypot((s.x - px) * size.width, (s.y - py) * size.height)
+                val hit = swimmers.minByOrNull(::distPx)?.takeIf { distPx(it) < it.len * 0.7f + 14.dp.toPx() }
+                if (hit != null) {
+                    labels.clear()
+                    labels += Label(hit, hit.name, quipFor(hit, rnd), 2.8f)
+                    if (hit.kind == "fish") {
+                        hit.baseY = (hit.baseY - 0.05f).coerceAtLeast(0.12f) // radostný poskok
+                        hit.vx = hit.dir * 0.25f
+                    }
+                    repeat(3) { bubbles += Particle(hit.x, hit.y - 0.03f, 0.15f + rnd.nextFloat() * 0.08f, 3f, 1.5f + rnd.nextFloat() * 2f) }
+                    frame.longValue++
+                    return@detectTapGestures
+                }
                 swimmers.forEach { s ->
                     if (s.kind == "snail") return@forEach
                     val dx = s.x - px
@@ -163,6 +219,28 @@ fun LiveTank(items: List<StockItem>, feedSignal: Int, modifier: Modifier = Modif
         }
         bubbles.forEach { b ->
             drawCircle(Color.White.copy(alpha = 0.55f * (b.life / 4f).coerceIn(0f, 1f)), b.r.dp.toPx(), Offset(b.x * size.width, b.y * size.height), style = Stroke(1.dp.toPx()))
+        }
+        labels.forEach { l ->
+            val a = (l.life / 0.4f).coerceIn(0f, 1f)
+            val layout = textMeasurer.measure(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 13.sp)) { append(l.title) }
+                    append("\n")
+                    withStyle(SpanStyle(fontSize = 12.sp)) { append(l.quip) }
+                },
+                style = TextStyle(color = Color.White, textAlign = TextAlign.Center, lineHeight = 16.sp),
+            )
+            val padH = 12.dp.toPx()
+            val padV = 6.dp.toPx()
+            val bw = layout.size.width + padH * 2
+            val bh = layout.size.height + padV * 2
+            val cx = (l.s.x * size.width).coerceIn(bw / 2 + 4f, size.width - bw / 2 - 4f)
+            var top = l.s.y * size.height - l.s.len * 0.6f - bh - 6.dp.toPx()
+            if (top < 4f) top = l.s.y * size.height + l.s.len * 0.6f + 6.dp.toPx()
+            val r = CornerRadius(14.dp.toPx())
+            drawRoundRect(Color(0xFF0B3A4D).copy(alpha = 0.82f * a), Offset(cx - bw / 2, top), Size(bw, bh), r)
+            drawRoundRect(Color.White.copy(alpha = 0.45f * a), Offset(cx - bw / 2, top), Size(bw, bh), r, style = Stroke(1.dp.toPx()))
+            drawText(layout, topLeft = Offset(cx - layout.size.width / 2f, top + padV), alpha = a)
         }
     }
 }
