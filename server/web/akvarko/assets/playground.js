@@ -85,7 +85,7 @@
         <button type="button" class="btn small secondary" data-act="remove" aria-label="${esc(T('Odebrat ', 'Remove ') + s.name)}">${fa('xmark')}</button>
       </li>`;
     }).join('');
-    if (focused) stockUl.querySelector(`[data-row="${CSS.escape(focused)}"] [data-act="${focusedAct}"]`)?.focus();
+    if (focused) stockUl.querySelector(`[data-row="${CSS.escape(focused)}"] [data-act="${focusedAct}"]`)?.focus({ preventScroll: true });
   }
 
   function bar(min, max, lo, hi, mark, fmtv, label, icon) {
@@ -272,7 +272,7 @@
       const next = b.closest('li').nextElementSibling || b.closest('li').previousElementSibling;
       state.stock = state.stock.filter(i => i.id !== id);
       update();
-      (next ? stockUl.querySelector(`[data-row="${CSS.escape(next.dataset.row)}"] [data-act="remove"]`) : $('pg-q'))?.focus();
+      (next ? stockUl.querySelector(`[data-row="${CSS.escape(next.dataset.row)}"] [data-act="remove"]`) : $('pg-q'))?.focus({ preventScroll: true });
       return;
     }
     update();
