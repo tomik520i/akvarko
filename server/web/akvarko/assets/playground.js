@@ -352,6 +352,42 @@
     setTimeout(() => { label.textContent = old; }, 2200);
   });
 
+  // ---------------------------------------------------------------- layout: výška hlavičky + spodní lišta na mobilu
+  const hdrEl = document.querySelector('header.top') || document.querySelector('header');
+  const setHdr = () => {
+    const h = hdrEl ? Math.ceil(hdrEl.getBoundingClientRect().height) + 12 : 70;
+    document.documentElement.style.setProperty('--hdr-h', h + 'px');
+  };
+  setHdr();
+  window.addEventListener('resize', setHdr);
+  if (window.ResizeObserver && hdrEl) new ResizeObserver(setHdr).observe(hdrEl);
+
+  const mbar = $('pg-bar'), vcard = $('pg-verdict');
+  function renderBar() {
+    const items = stockItems();
+    if (!items.length) { mbar.dataset.empty = '1'; mbar.hidden = true; return; }
+    delete mbar.dataset.empty;
+    const lv = +(/lvl-(\d)/.exec(vcard.className) || [0, 0])[1];
+    const title = vcard.querySelector('h2')?.textContent || '';
+    const sub = vcard.querySelector('p')?.textContent || '';
+    const nProb = /^\d/.test(sub) ? sub.split(' · ')[0] : '';
+    const load = document.querySelector('#pg-load [data-load]')?.dataset.load;
+    const pct = load || (/(\d+)\s*%/.exec($('pg-load')?.textContent || '') || [])[1];
+    const tail = lv === 0 ? (pct ? pct + ' %' : '') : nProb || (pct ? pct + ' %' : '');
+    mbar.className = `pg-bar-m lvl-${lv}`;
+    mbar.innerHTML = `${fa(LV_ICON[lv])}<b>${esc(title)}</b>${tail ? `<span>· ${esc(tail)}${lv !== 0 && nProb && pct ? ' · ' + pct + ' %' : ''}</span>` : ''}${fa('chevron-up', 'pg-bar-go')}`;
+    mbar.setAttribute('aria-label', T('Zobrazit výsledek: ', 'Show result: ') + title);
+    syncBar();
+  }
+  let inView = false;
+  function syncBar() { mbar.hidden = !!mbar.dataset.empty || inView || matchMedia('(min-width: 900px)').matches; }
+  if (window.IntersectionObserver) new IntersectionObserver(es => { inView = es[0].isIntersecting; syncBar(); }, { rootMargin: '-80px 0px 0px 0px' }).observe(vcard);
+  matchMedia('(min-width: 900px)').addEventListener?.('change', syncBar);
+  mbar.addEventListener('click', () => vcard.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+  new MutationObserver(renderBar).observe($('pg-load'), { childList: true, subtree: true });
+  new MutationObserver(renderBar).observe(vcard, { childList: true, attributes: true, attributeFilter: ['class'] });
+  renderBar();
+
   window.addEventListener('hashchange', () => { if (location.hash !== toHash() && fromHash()) update(); });
 
   if (!fromHash()) state.temp = DEF_TEMP.T;

@@ -59,13 +59,6 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
       <p class="pg-hint-link"><a href="/akvarko/zaciname"><?= t('Osvědčené kombinace a rady pro začátečníky →', 'Proven combinations and tips for beginners →') ?></a></p>
     </div>
 
-    <div class="card pg-best">
-      <h2><?= fa('wand-magic-sparkles') ?> <?= t('Nejlepší shody', 'Best matches') ?></h2>
-      <p class="muted pg-hint" id="pg-match-hint"></p>
-      <ul class="pg-results" id="pg-matches" aria-label="<?= h(t('Nejlepší shody', 'Best matches')) ?>"></ul>
-      <p class="muted" id="pg-match-none" hidden><?= t('Pro tuhle nádrž a osádku nenajdu nic bez rizika. Zkus jiný objem, teplotu nebo typ vody.', 'I can’t find anything risk-free for this tank and stock. Try another volume, temperature or water type.') ?></p>
-    </div>
-
     <div class="card pg-picker">
       <h2><?= fa('circle-plus') ?> <?= t('Přidat druh', 'Add a species') ?></h2>
       <input type="search" id="pg-q" placeholder="<?= h(t('Hledat: neonka, gupka, Betta, axolotl…', 'Search: neon, guppy, Betta, axolotl…')) ?>" autocomplete="off" aria-label="<?= h(t('Hledat druh', 'Search species')) ?>">
@@ -84,6 +77,13 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
       <div id="pg-issues"></div>
     </div>
 
+    <div class="card pg-best">
+      <h2><?= fa('wand-magic-sparkles') ?> <?= t('Nejlepší shody', 'Best matches') ?></h2>
+      <p class="muted pg-hint" id="pg-match-hint"></p>
+      <ul class="pg-results" id="pg-matches" aria-label="<?= h(t('Nejlepší shody', 'Best matches')) ?>"></ul>
+      <p class="muted" id="pg-match-none" hidden><?= t('Pro tuhle nádrž a osádku nenajdu nic bez rizika. Zkus jiný objem, teplotu nebo typ vody.', 'I can’t find anything risk-free for this tank and stock. Try another volume, temperature or water type.') ?></p>
+    </div>
+
     <div class="card pg-ranges" id="pg-ranges" hidden>
       <h3><?= fa('temperature-half') ?> <?= t('Společné hodnoty', 'Shared values') ?></h3>
       <div id="pg-bars"></div>
@@ -98,6 +98,8 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
     </div>
   </div>
 </div>
+
+<button type="button" class="pg-bar-m" id="pg-bar" hidden aria-live="polite"></button>
 
 <div class="card pg-cta">
   <h2><?= fa('mobile-screen') ?> <?= t('Líbí se ti? Založ si ho doopravdy v appce', 'Like it? Set it up for real in the app') ?></h2>
