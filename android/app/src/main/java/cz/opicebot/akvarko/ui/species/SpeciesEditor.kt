@@ -65,7 +65,7 @@ private val formSaver = Saver<SnapshotStateMap<String, String>, HashMap<String, 
 )
 
 private fun defaultForm(): Map<String, String> = mapOf(
-    "kind" to "fish", "temper" to "P", "layer" to "M", "shrimp" to "0",
+    "kind" to "fish", "water" to "fresh", "temper" to "P", "layer" to "M", "shrimp" to "0",
     "school" to "0", "pred" to "0", "feed" to "2",
     "nip" to "0", "longFins" to "0", "snails" to "0", "males" to "0",
 )
@@ -271,6 +271,9 @@ fun SpeciesEditorScreen(editId: String?, onBack: () -> Unit, onSaved: (String) -
                     Spacer(Modifier.height(8.dp))
                     Text(tr("Druh živočicha", "Kind"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ChoicePicker(kindChoices(), v("kind")) { set("kind", it) }
+                    Spacer(Modifier.height(8.dp))
+                    Text(tr("Voda", "Water"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ChoicePicker(waterChoices(), v("water").ifBlank { "fresh" }) { set("water", it) }
                 }
             }
 

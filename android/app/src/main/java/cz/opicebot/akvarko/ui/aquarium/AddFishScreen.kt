@@ -81,7 +81,10 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var picked by remember { mutableStateOf<Species?>(null) }
     val speciesData by AppGraph.species.state.collectAsStateWithLifecycle()
-    val results = remember(query, speciesData) { speciesData.search(query) }
+    val wt = aquarium?.waterType
+    // druhy z jiného typu vody (mořské ve sladké nádrži a naopak) jdou na konec seznamu a mají štítek
+    fun wrongWater(s: Species) = if (wt == "MARINE") s.isFresh else s.isMarine
+    val results = remember(query, speciesData, wt) { speciesData.search(query).sortedBy { wrongWater(it) } }
     LaunchedEffect(Unit) { AppGraph.species.refreshIfStale() }
 
     GlassPage(
@@ -98,6 +101,10 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
                     val have = stock.firstOrNull { it.speciesId == s.id }?.count
                     SpeciesRow(s, onClick = { picked = s }) {
                         if (have != null) Text(tr("máš $have", "you have $have"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        else if (aquarium != null && wrongWater(s)) Text(
+                            if (wt == "MARINE") tr("sladkovodní", "freshwater") else tr("mořský druh", "marine species"),
+                            style = MaterialTheme.typography.labelMedium, color = Level.WARN.color(),
+                        )
                     }
                 }
             }
@@ -111,10 +118,10 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
             species = s,
             preview = { count ->
                 if (a == null) emptyList() else {
-                    val before = Compatibility.analyze(a.volumeL, a.targetTemp, current).issues.map { it.title }.toSet()
+                    val before = Compatibility.analyze(a.volumeL, a.targetTemp, current, a.waterType).issues.map { it.title }.toSet()
                     val merged = current.filter { it.species.id != s.id } +
                         StockItem(s, count + (current.firstOrNull { it.species.id == s.id }?.count ?: 0))
-                    Compatibility.analyze(a.volumeL, a.targetTemp, merged).issues.filter { it.title !in before && s.id in it.speciesIds || (it.speciesIds.isEmpty() && it.title !in before) }
+                    Compatibility.analyze(a.volumeL, a.targetTemp, merged, a.waterType).issues.filter { it.title !in before && s.id in it.speciesIds || (it.speciesIds.isEmpty() && it.title !in before) }
                 }
             },
             onDismiss = { picked = null },

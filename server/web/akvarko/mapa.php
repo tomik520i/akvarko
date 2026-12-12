@@ -10,7 +10,7 @@ foreach ($species as $s) {
     $groups[$s['group'] ?? '?'][] = $s;
 }
 $en = akv_lang() === 'en';
-akv_page_start(t('Komunitní mapa soužití', 'Community map of tank mates'), 'mapa', false, ['mapa.js']);
+akv_page_start(t('Komunitní mapa soužití', 'Community map of tank mates'), 'mapa', false, ['askai.js', 'mapa.js']);
 ?>
 <h1><?= fa('diagram-project') ?> <?= t('Komunitní mapa soužití', 'Community map of tank mates') ?></h1>
 <p class="lead"><?= t(
@@ -79,7 +79,7 @@ akv_page_start(t('Komunitní mapa soužití', 'Community map of tank mates'), 'm
     'species' => array_map(fn($s) => [
         'id' => $s['id'], 'name' => akv_species_name($s), 'latin' => $s['latin'], 'group' => akv_group_name((string)($s['group'] ?? '')),
         'img' => akv_species_img($s),
-        'kind' => $s['kind'] ?? 'fish', 'tMin' => $s['tMin'], 'tMax' => $s['tMax'], 'phMin' => $s['phMin'], 'phMax' => $s['phMax'],
+        'kind' => $s['kind'] ?? 'fish', 'water' => $s['water'] ?? 'fresh', 'tMin' => $s['tMin'], 'tMax' => $s['tMax'], 'phMin' => $s['phMin'], 'phMax' => $s['phMax'],
         'size' => $s['size'] ?? 5, 'vol' => $s['vol'] ?? 50, 'temper' => $s['temper'] ?? 'P', 'school' => $s['school'] ?? 0,
         'nip' => !empty($s['nip']), 'longFins' => !empty($s['longFins']), 'pred' => $s['pred'] ?? 0,
         'shrimp' => $s['shrimp'] ?? 0, 'snails' => !empty($s['snails']), 'males' => !empty($s['males']),

@@ -138,6 +138,8 @@ function akv_group_name(string $cz): string
         'Sumci a dno' => 'Catfish & bottom dwellers',
         'Studenovodní a ostatní' => 'Coldwater & others',
         'Bezobratlí' => 'Invertebrates',
+        'Mořské ryby' => 'Marine fish',
+        'Mořští bezobratlí' => 'Marine invertebrates',
     ];
     return akv_lang() === 'en' ? ($en[$cz] ?? $cz) : $cz;
 }

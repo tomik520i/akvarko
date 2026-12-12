@@ -36,12 +36,52 @@ data class PairVerdict(val level: Int, val reasons: List<String>)
  */
 object Compatibility {
 
-    fun analyze(volumeL: Int, targetTemp: Double?, stock: List<StockItem>): Report {
+    /** `waterType`: TROPICAL / COLD / MARINE; null = podle osádky (sladkovodní × mořské druhy spolu nejdou). */
+    fun analyze(volumeL: Int, targetTemp: Double?, stock: List<StockItem>, waterType: String? = null): Report {
         val items = stock.filter { it.count > 0 }
         if (items.isEmpty()) return Report(Level.OK, emptyList(), null, null, 0)
 
         val issues = mutableListOf<Issue>()
         val all = items.map { it.species }
+
+        // --- typ vody (sladká / brakická / mořská)
+        val wt = waterType?.uppercase()
+        if (wt == "MARINE") {
+            for (s in all.filter { it.isFresh }) {
+                issues += Issue(
+                    Level.BAD, tr("${s.name} je sladkovodní – do mořského akvária nepatří", "${s.name} is a freshwater species – it doesn't belong in a marine tank"),
+                    tr("Ve slané vodě by sladkovodní druh dlouho nepřežil.", "A freshwater species would not survive long in salt water."),
+                    setOf(s.id),
+                )
+            }
+        } else if (wt != null) {
+            for (s in all.filter { it.isMarine }) {
+                issues += Issue(
+                    Level.BAD, tr("${s.name} je mořský druh – potřebuje slanou vodu", "${s.name} is a marine species – it needs saltwater"),
+                    tr("Ve sladké vodě mořský druh nepřežije.", "A marine species cannot survive in fresh water."),
+                    setOf(s.id),
+                )
+            }
+        } else {
+            val fresh = all.filter { it.isFresh }
+            val marine = all.filter { it.isMarine }
+            if (fresh.isNotEmpty() && marine.isNotEmpty()) {
+                issues += Issue(
+                    Level.BAD, tr("Sladkovodní a mořské druhy nemůžou žít spolu", "Freshwater and marine species can't live together"),
+                    tr("Sladkovodní druhy potřebují sladkou vodu, mořské slanou – každé patří do jiného akvária.", "Freshwater species need fresh water and marine species need salt water – each belongs in its own tank."),
+                    (fresh + marine).map { it.id }.toSet(),
+                )
+            }
+        }
+        if (wt != null) {
+            for (s in all.filter { it.isBrackish }) {
+                issues += Issue(
+                    Level.WARN, tr("${s.name} má nejraději brakickou vodu (trochu soli)", "${s.name} prefers brackish water (a little salt)"),
+                    tr("Brakický druh se ve sladké ani plně mořské vodě nebude cítit nejlépe – potřebuje vodu s trochou soli.", "A brackish species is not at its best in fresh or full-strength sea water – it needs water with a little salt."),
+                    setOf(s.id),
+                )
+            }
+        }
 
         // --- teplota
         val tLo = all.maxOf { it.tMin }
@@ -212,6 +252,9 @@ object Compatibility {
         } else if (hi - lo < 1) {
             out += 1 to tr("Úzké společné teploty: ${fmt(lo)}–${fmt(hi)} °C", "Narrow shared temperature: ${fmt(lo)}–${fmt(hi)} °C")
         }
+        for ((f, m) in listOf(a to b, b to a)) {
+            if (f.isFresh && m.isMarine) out += 2 to tr("${f.name} je sladkovodní, ${m.name} mořský", "${f.name} is freshwater, ${m.name} is marine")
+        }
         val pLo = maxOf(a.phMin, b.phMin)
         val pHi = minOf(a.phMax, b.phMax)
         if (pLo > pHi) out += (if (pLo - pHi > 0.5) 2 else 1) to tr("Nesedí pH", "pH mismatch")
@@ -236,15 +279,21 @@ object Compatibility {
         return PairVerdict(reasons.maxOfOrNull { it.first } ?: 0, reasons.map { it.second })
     }
 
-    /** Druhy, které jde přidat bez nového problému. */
-    fun suggestions(volumeL: Int, targetTemp: Double?, stock: List<StockItem>, candidates: List<Species>, limit: Int = 20): List<Species> {
+    /**
+     * Druhy, které jde přidat bez nového problému. `waterType` MARINE → jen mořské druhy, TROPICAL / COLD → jen sladkovodní
+     * (a brakické); null = podle osádky (mořská osádka → mořské, jinak sladkovodní).
+     */
+    fun suggestions(volumeL: Int, targetTemp: Double?, stock: List<StockItem>, candidates: List<Species>, limit: Int = 20, waterType: String? = null): List<Species> {
         val present = stock.map { it.species.id }.toSet()
-        val base = analyze(volumeL, targetTemp, stock)
+        val marine = (waterType?.uppercase() ?: if (stock.any { it.count > 0 && it.species.isMarine }) "MARINE" else "TROPICAL") == "MARINE"
+        val wt = if (marine) "MARINE" else (waterType?.uppercase() ?: "TROPICAL")
+        val base = analyze(volumeL, targetTemp, stock, wt)
         val baseTitles = base.issues.map { it.title }.toSet()
         return candidates.asSequence()
             .filter { it.id !in present }
+            .filter { it.isMarine == marine }
             .filter { c ->
-                val r = analyze(volumeL, targetTemp, stock + StockItem(c, maxOf(c.school, 1)))
+                val r = analyze(volumeL, targetTemp, stock + StockItem(c, maxOf(c.school, 1)), wt)
                 r.issues.none { it.title !in baseTitles }
             }
             .sortedWith(compareBy<Species> { if (it.isFish) 0 else 1 }.thenBy { it.name })

@@ -16,7 +16,8 @@
   const LV = ['ok', 'warn', 'bad'];
   const LV_ICON = ['circle-check', 'triangle-exclamation', 'ban'];
 
-  const DEF_TEMP = { T: 25, C: 18 };
+  const DEF_TEMP = { T: 25, C: 18, M: 25 };
+  const WT = { T: 'TROPICAL', C: 'COLD', M: 'MARINE' };
   const state = { vol: 100, water: 'T', temp: 25, stock: [] }; // stock: [{ id, count }]
   const clampCount = n => Math.max(1, Math.min(999, n | 0));
   const stockItems = () => state.stock.filter(i => byId[i.id]).map(i => ({ species: byId[i.id], count: i.count }));
@@ -36,7 +37,7 @@
     for (const part of h.split('&')) { const i = part.indexOf('='); if (i > 0) q[part.slice(0, i)] = decodeURIComponent(part.slice(i + 1)); }
     const v = parseInt(q.v, 10);
     state.vol = v >= 1 && v <= 10000 ? v : 100;
-    state.water = q.w === 'C' ? 'C' : 'T';
+    state.water = q.w === 'C' || q.w === 'M' ? q.w : 'T';
     if (q.t === undefined) state.temp = null;
     else { const t = parseFloat(q.t); state.temp = t >= 5 && t <= 40 ? t : DEF_TEMP[state.water]; }
     state.stock = [];
@@ -52,6 +53,7 @@
   function renderControls() {
     $('pg-vol').value = state.vol;
     $('pg-vol-range').value = Math.min(1000, Math.max(10, state.vol));
+    $('pg-vol-range').style.setProperty('--pct', ((Math.min(1000, Math.max(10, state.vol)) - 10) / 990 * 100) + '%');
     for (const b of document.querySelectorAll('[data-water]')) {
       const on = b.dataset.water === state.water;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
@@ -93,10 +95,28 @@
       <div class="pg-scale"><span>${fmtv(min)}</span><span>${fmtv(max)}</span></div></div>`;
   }
 
+  const aiData = () => ({ volume: state.vol, water: WT[state.water], temp: state.temp ?? DEF_TEMP[state.water], stock: state.stock.filter(i => byId[i.id]).map(i => ({ species: byId[i.id], count: i.count })) });
+  function renderAsk(empty) {
+    const box = $('pg-askai');
+    if (!window.AkvAskAi) { box.hidden = true; return; }
+    box.hidden = false;
+    if (!box.firstChild) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn pg-askai-btn';
+      b.innerHTML = fa('wand-magic-sparkles') + ' <span></span>';
+      b.querySelector('span').textContent = T('Zeptat se AI', 'Ask an AI');
+      b.addEventListener('click', () => window.AkvAskAi.open({ intent: 'plan_tank', lang, data: aiData() }));
+      box.appendChild(b);
+      const p = document.createElement('p'); p.className = 'muted';
+      p.textContent = T('Sestaví dotaz k tvému akváriu, který si zkopíruješ do libovolné AI.', 'Builds a question about your tank that you can copy into any AI.');
+      box.appendChild(p);
+    }
+  }
+
   function renderResult(rep) {
     const v = $('pg-verdict');
     const items = stockItems();
     const empty = !items.length;
+    renderAsk(empty);
     const lv = rep.level;
     v.className = `card pg-verdict lvl-${empty ? 'none' : lv}`;
     if (empty) {
@@ -120,6 +140,13 @@
         return `<h3 class="pg-ih lvl ${LV[l]}">${fa(LV_ICON[l])} ${name} (${list.length})</h3><ul class="pg-issues">${list.map(i =>
           `<li class="lvl-${l}"><b>${esc(i.title)}</b><span>${esc(i.detail)}</span></li>`).join('')}</ul>`;
       }).join('');
+      if (window.AkvAskAi) {
+        const flat = [...rep.issues.filter(i => i.level === 2), ...rep.issues.filter(i => i.level === 1)];
+        $('pg-issues').querySelectorAll('.pg-issues li').forEach((li, n) => {
+          const is = flat[n]; if (!is) return;
+          li.appendChild(window.AkvAskAi.link({ intent: 'issue_explain', lang, data: () => ({ ...aiData(), issue: is.title + ': ' + is.detail }) }));
+        });
+      }
     }
 
     // společná teplota / pH / zatížení
@@ -141,10 +168,15 @@
   // Stejně jako v appce: druhy ze suggestions() (nepřidají nový problém) pro daný typ vody, seřazené: ryby, mírumilovné,
   // s rezervou v objemu, vrstva, kterou ještě nikdo neobývá, odolnější (širší teplota a pH).
   // typ vody: rozsah druhu musí zahrnout zadanou teplotu, jinak typickou (studená 18 °C, tropická 25 °C)
-  const waterOk = s => { const t = state.temp ?? (state.water === 'C' ? 18 : 25); return s.tMin <= t && t <= s.tMax; };
+  const waterOk = s => {
+    const t = state.temp ?? DEF_TEMP[state.water];
+    const marine = s.water === 'marine';
+    if (marine !== (state.water === 'M')) return false; // mořské jen do mořské, sladké a brakické jen do sladké
+    return s.tMin <= t && t <= s.tMax;
+  };
   const joinList = (a, and) => (a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' ' + and + ' ' + a[a.length - 1]);
   function bestMatches(items, limit = 8) {
-    const ok = C.suggestions(state.vol, state.temp, items, species.filter(waterOk), 1e9, lang);
+    const ok = C.suggestions(state.vol, state.temp, items, species.filter(waterOk), 1e9, lang, WT[state.water]);
     const layers = new Set(items.map(i => i.species.layer));
     const key = s => [s.kind === 'fish' ? 0 : 1, s.temper === 'P' ? 0 : 1, s.vol * 2 <= state.vol ? 0 : 1, layers.has(s.layer) ? 1 : 0, -((s.tMax - s.tMin) + (s.phMax - s.phMin))];
     ok.sort((a, b) => { const ka = key(a), kb = key(b); for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
@@ -191,7 +223,7 @@
       let dot = '';
       const have = state.stock.find(i => i.id === s.id);
       if (hasStock && !have) {
-        const imp = C.addImpact(state.vol, state.temp, items, s, defCount(s), lang);
+        const imp = C.addImpact(state.vol, state.temp, items, s, defCount(s), lang, WT[state.water]);
         const tip = imp.issues.length ? imp.issues.map(i => i.title).join('; ') : T('S tvou osádkou se snese.', 'Gets along with your fish.');
         dot = `<span class="pg-dot lvl ${LV[imp.level]}" title="${esc(tip)}">${fa(LV_ICON[imp.level])}<span class="sr">${esc(tip)}</span></span>`;
       }
@@ -208,7 +240,7 @@
   let resultsTimer = 0;
   function update(skipResults) {
     renderControls();
-    const rep = C.checkTank(state.vol, state.temp, stockItems(), lang);
+    const rep = C.checkTank(state.vol, state.temp, stockItems(), lang, WT[state.water]);
     renderStock(rep);
     renderResult(rep);
     renderMatches(rep);
@@ -253,7 +285,7 @@
     if (it) { it.count = clampCount(v); updateKeepFocus(); }
   });
   function updateKeepFocus() { // při psaní počtu nepřekreslovat řádek (ztratil by se kurzor)
-    const rep = C.checkTank(state.vol, state.temp, stockItems(), lang);
+    const rep = C.checkTank(state.vol, state.temp, stockItems(), lang, WT[state.water]);
     renderResult(rep);
     renderMatches(rep);
     clearTimeout(resultsTimer); resultsTimer = setTimeout(renderResults, 150);
@@ -286,11 +318,17 @@
 
   // ---------------------------------------------------------------- ukázky
   const PRESETS = {
-    calm: { vol: 120, water: 'T', temp: 24, stock: [['paracheirodon-innesi', 10], ['trigonostigma-heteromorpha', 8], ['corydoras-panda', 6], ['otocinclus-sp', 6]] },
-    cold: { vol: 200, water: 'C', temp: 20, stock: [['carassius-auratus', 2], ['tanichthys-albonubes', 6], ['corydoras-paleatus', 6]] },
     bad: { vol: 60, water: 'T', temp: 26, stock: [['astronotus-ocellatus', 1], ['paracheirodon-innesi', 5], ['betta-splendens', 2], ['neocaridina-davidi', 5], ['ambystoma-mexicanum', 1]] },
     clear: { vol: 100, water: 'T', temp: 25, stock: [] },
   };
+  const combosBox = $('pg-combos');
+  for (const c of data.combos || []) {
+    PRESETS['combo:' + c.id] = { vol: c.vol, water: c.water, temp: c.temp, stock: c.stock };
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.preset = 'combo:' + c.id;
+    b.innerHTML = fa(c.water === 'M' ? 'water' : c.water === 'C' ? 'snowflake' : 'leaf') + ' ';
+    b.append(`${c.title} (${c.vol} l)`);
+    combosBox.appendChild(b);
+  }
   for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => {
     const p = PRESETS[b.dataset.preset];
     if (!p) return;

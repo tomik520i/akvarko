@@ -51,6 +51,12 @@ internal fun kindChoices() = listOf(
     "amphibian" to tr("Obojživelník", "Amphibian"),
 )
 
+internal fun waterChoices() = listOf(
+    "fresh" to tr("Sladká", "Fresh"),
+    "brackish" to tr("Brakická", "Brackish"),
+    "marine" to tr("Mořská", "Marine"),
+)
+
 internal fun temperChoices() = listOf(
     "P" to tr("Mírumilovná", "Peaceful"),
     "S" to tr("Polo-agresivní", "Semi-aggr."),
@@ -76,6 +82,7 @@ internal val PROPOSABLE_FIELDS: List<FieldDef> = listOf(
     FieldDef("aka", "Další názvy", "Other names", FT.List),
     FieldDef("group", "Skupina", "Group", FT.Text),
     FieldDef("kind", "Druh živočicha", "Kind", FT.Choice, ::kindChoices),
+    FieldDef("water", "Voda", "Water", FT.Choice, ::waterChoices),
     FieldDef("tMin", "Teplota od (°C)", "Temp. from (°C)", FT.Dec),
     FieldDef("tMax", "Teplota do (°C)", "Temp. to (°C)", FT.Dec),
     FieldDef("phMin", "pH od", "pH from", FT.Dec),
@@ -116,6 +123,7 @@ internal fun Species.rawValue(key: String): String = when (key) {
     "aka" -> aka.joinToString(", ")
     "group" -> group
     "kind" -> kind
+    "water" -> water
     "tMin" -> raw(tMin)
     "tMax" -> raw(tMax)
     "phMin" -> raw(phMin)

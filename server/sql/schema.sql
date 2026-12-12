@@ -226,3 +226,6 @@ DROP TABLE IF EXISTS admin_tokens;
 -- jazyk nápadu (cs / en), výpisy jazyky nemíchají
 ALTER TABLE ideas ADD COLUMN IF NOT EXISTS lang CHAR(2) NOT NULL DEFAULT 'cs';
 CREATE INDEX IF NOT EXISTS idx_ideas_lang ON ideas (lang, is_hidden);
+
+-- typ vody akvária: přibyla mořská voda (idempotentní)
+ALTER TABLE user_aquariums MODIFY water_type ENUM('TROPICAL','COLD','MARINE') NOT NULL DEFAULT 'TROPICAL';

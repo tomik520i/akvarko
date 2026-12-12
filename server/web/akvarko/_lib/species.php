@@ -24,6 +24,7 @@ const AKV_SPECIES_RULES = [
     'aka'      => ['aka'],
     'group'    => ['line', 2, 40],
     'kind'     => ['enum', 'fish', 'shrimp', 'snail', 'amphibian'],
+    'water'    => ['enum', 'fresh', 'brackish', 'marine'],
     'tMin'     => ['num', 5, 35],
     'tMax'     => ['num', 5, 38],
     'phMin'    => ['num', 4, 9.5],
@@ -48,7 +49,7 @@ const AKV_SPECIES_RULES = [
 
 /** Výchozí hodnoty nepovinných polí (stejné jako data/Species.kt v appce). Povinná: latin, cz, group, tMin, tMax, phMin, phMax, size, vol. */
 const AKV_SPECIES_DEFAULTS = [
-    'en' => '', 'aka' => [], 'kind' => 'fish', 'temper' => 'P', 'school' => 0, 'layer' => 'M',
+    'en' => '', 'aka' => [], 'kind' => 'fish', 'water' => 'fresh', 'temper' => 'P', 'school' => 0, 'layer' => 'M',
     'nip' => false, 'longFins' => false, 'pred' => 0, 'shrimp' => 0, 'snails' => false, 'males' => false,
     'feed' => 2, 'diet' => '', 'dietEn' => '', 'note' => '', 'noteEn' => '',
 ];

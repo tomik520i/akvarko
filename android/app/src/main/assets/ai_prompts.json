@@ -1,0 +1,199 @@
+{
+ "version": 1,
+ "common": {
+  "role": {
+   "cs": "Jsi zkušený akvarista a poradce. Mluv srozumitelně, jako by tě poslouchal úplný začátečník, a nepoužívej zbytečný odborný žargon.",
+   "en": "You are an experienced aquarist and advisor. Speak clearly, as if a complete beginner were listening, and avoid unnecessary jargon."
+  },
+  "note": {
+   "cs": "Poznámka: data níže pocházejí z mobilní appky Akvárko. Jsou orientační a mohou obsahovat chyby – ber je jako výchozí bod, ne jako jistotu. Pokud ti pro dobrou radu chybí něco důležitého, nejdřív se mě doptej. Odpovídej česky, stručně, v odrážkách.",
+   "en": "Note: the data below comes from the Aquarko mobile app. It is approximate and may contain mistakes – treat it as a starting point, not as certain. If something important is missing for good advice, ask me first. Answer in English, briefly, in bullet points."
+  }
+ },
+ "noQuestion": {
+  "cs": "(bez konkrétní otázky – udělej celkové zhodnocení)",
+  "en": "(no specific question – please give an overall assessment)"
+ },
+ "ui": {
+  "title": {
+   "cs": "Zeptat se AI",
+   "en": "Ask an AI"
+  }
+ },
+ "intents": {
+  "tank_check": {
+   "label": {
+    "cs": "Zkontrolovat akvárium",
+    "en": "Check my aquarium"
+   },
+   "examples": {
+    "cs": [
+     "Je tahle osádka v pořádku?",
+     "Proč se tyhle ryby nesnesou?",
+     "Jak to opravit bez vyhazování ryb?",
+     "Co bych měl(a) změnit jako první?",
+     "Můžu přidat ještě nějaké ryby?"
+    ],
+    "en": [
+     "Is this stocking OK?",
+     "Why don't these fish get along?",
+     "How can I fix it without removing fish?",
+     "What should I change first?",
+     "Can I add more fish?"
+    ]
+   },
+   "template": {
+    "cs": "{{role}}\n\nChci si nechat zkontrolovat své akvárium a osádku. {{note}}\n\n=== DATA Z APPKY ===\nAkvárium:\n{{tank}}\n\nOsádka (počet × druh, údaje z naší databáze):\n{{stock}}\n\nVerdikt appky: {{verdict}}\nProblémy, které appka našla:\n{{issues}}\n=== KONEC DAT ===\n\nMoje otázka: {{question}}\n\nÚkoly:\n1. Ověř údaje o jednotlivých druzích (teplota, pH, velikost, minimální objem, povaha, hejno) a napiš, kde se s nimi neshoduješ.\n2. Posuď, jestli se ryby k sobě hodí a jestli je akvárium správně osazené (objem, počet, hejna).\n3. Vypiš největší rizika.\n4. Navrhni konkrétní vylepšení (co změnit, přidat nebo ubrat).\n5. Řekni, jak moc si jsi svými odpověďmi jistý.",
+    "en": "{{role}}\n\nI'd like you to check my aquarium and its stock. {{note}}\n\n=== DATA FROM THE APP ===\nAquarium:\n{{tank}}\n\nStock (count × species, data from our database):\n{{stock}}\n\nApp verdict: {{verdict}}\nProblems the app found:\n{{issues}}\n=== END OF DATA ===\n\nMy question: {{question}}\n\nTasks:\n1. Verify the data for each species (temperature, pH, size, minimum volume, temperament, schooling) and say where you disagree.\n2. Assess whether the fish suit each other and whether the tank is stocked properly (volume, numbers, groups).\n3. List the biggest risks.\n4. Suggest concrete improvements (what to change, add or remove).\n5. Say how sure you are about your answers."
+   }
+  },
+  "plan_tank": {
+   "label": {
+    "cs": "Naplánovat nové akvárium",
+    "en": "Plan a new aquarium"
+   },
+   "examples": {
+    "cs": [
+     "Je to dobré první akvárko?",
+     "Co koupit do začátku?",
+     "Jak dlouho se musí akvárium zabíhat?",
+     "Čeho se mám jako začátečník vyvarovat?",
+     "Kolik to zhruba bude stát?"
+    ],
+    "en": [
+     "Is this a good first tank?",
+     "What should I buy to start?",
+     "How long does a new tank need to cycle?",
+     "What should a beginner avoid?",
+     "Roughly how much will it cost?"
+    ]
+   },
+   "template": {
+    "cs": "{{role}}\n\nPlánuji nové akvárium a jsem začátečník. {{note}}\n\n=== DATA Z APPKY (plán ze zkušebního akvárka) ===\nAkvárium:\n{{tank}}\n\nPlánovaná osádka (počet × druh, údaje z naší databáze):\n{{stock}}\n\nVerdikt appky: {{verdict}}\nProblémy, které appka našla:\n{{issues}}\n=== KONEC DAT ===\n\nMoje otázka: {{question}}\n\nÚkoly:\n1. Řekni, jestli je to dobrý první set-up pro začátečníka, a proč.\n2. Na co si mám jako začátečník dát pozor (nejčastější chyby).\n3. Jaké vybavení potřebuji (filtr, topení, osvětlení, testy vody, úprava vody…) a zhruba kolik to stojí.\n4. Jak má vypadat záběh akvária (dusíkový cyklus) a kdy a v jakém pořadí přidávat ryby.\n5. Ověř údaje o druzích a navrhni případné úpravy osádky.\n6. Řekni, jak moc si jsi jistý.",
+    "en": "{{role}}\n\nI'm planning a new aquarium and I'm a beginner. {{note}}\n\n=== DATA FROM THE APP (plan from the playground) ===\nAquarium:\n{{tank}}\n\nPlanned stock (count × species, data from our database):\n{{stock}}\n\nApp verdict: {{verdict}}\nProblems the app found:\n{{issues}}\n=== END OF DATA ===\n\nMy question: {{question}}\n\nTasks:\n1. Tell me whether this is a good first setup for a beginner, and why.\n2. What should a beginner watch out for (the most common mistakes).\n3. What equipment do I need (filter, heater, lighting, water tests, water conditioner…) and roughly what it costs.\n4. What does cycling the tank (nitrogen cycle) involve, and when and in what order should I add fish.\n5. Verify the species data and suggest changes to the stock if needed.\n6. Say how sure you are."
+   }
+  },
+  "species_check": {
+   "label": {
+    "cs": "Ověřit kartu druhu",
+    "en": "Check this species card"
+   },
+   "examples": {
+    "cs": [
+     "Je na kartě něco špatně nebo chybí?",
+     "Hodí se do začátečnického akvária?",
+     "S jakými rybami ho nedávat?",
+     "Jak ho správně krmit?"
+    ],
+    "en": [
+     "Is anything wrong or missing on the card?",
+     "Is it suitable for a beginner tank?",
+     "Which fish should I not keep it with?",
+     "How should I feed it?"
+    ]
+   },
+   "template": {
+    "cs": "{{role}}\n\nChci ověřit údaje o jednom druhu z databáze appky Akvárko. {{note}}\n\n=== KARTA DRUHU Z APPKY ===\n{{species}}\n=== KONEC DAT ===\n\nMoje otázka: {{question}}\n\nÚkoly:\n1. Projdi každé pole karty a napiš, jestli odpovídá tomu, co o druhu víš.\n2. Je na kartě něco špatně nebo důležitého chybí? Dej konkrétní opravy a uveď zdroje.\n3. Na co si u tohoto druhu dát pozor a pro koho se hodí (začátečník / pokročilý).\n4. Řekni, jak moc si jsi jistý.",
+    "en": "{{role}}\n\nI want to verify the data about one species from the Aquarko app database. {{note}}\n\n=== SPECIES CARD FROM THE APP ===\n{{species}}\n=== END OF DATA ===\n\nMy question: {{question}}\n\nTasks:\n1. Go through each field of the card and say whether it matches what you know about the species.\n2. Is anything wrong or important missing? Give concrete corrections with sources.\n3. What to watch out for with this species and who it suits (beginner / advanced).\n4. Say how sure you are."
+   }
+  },
+  "problem": {
+   "label": {
+    "cs": "Mám problém",
+    "en": "I have a problem"
+   },
+   "examples": {
+    "cs": [
+     "Ryby lapají u hladiny po vzduchu",
+     "Voda je zakalená",
+     "Ryba má na těle bílé tečky",
+     "Ryby se honí a trhají si ploutve",
+     "Ryba nežere a schovává se"
+    ],
+    "en": [
+     "Fish are gasping at the surface",
+     "The water is cloudy",
+     "A fish has white spots on its body",
+     "Fish chase each other and tear fins",
+     "A fish won't eat and hides"
+    ]
+   },
+   "template": {
+    "cs": "{{role}}\n\nMám v akváriu problém a potřebuji poradit. {{note}}\n\n=== DATA Z APPKY ===\nAkvárium:\n{{tank}}\n\nOsádka (počet × druh):\n{{stock}}\n\nVerdikt appky: {{verdict}}\nProblémy, které appka našla:\n{{issues}}\n=== KONEC DAT ===\n\nCo se děje (příznaky, co se změnilo, jak dlouho to trvá): {{question}}\n\nÚkoly:\n1. Vypiš nejpravděpodobnější příčiny od nejčastější.\n2. Řekni, co mám změřit nebo otestovat (např. amoniak, dusitany, dusičnany, pH, teplota) a jaké hodnoty jsou v pořádku.\n3. Co mám udělat hned teď a co v příštích dnech.\n4. Kdy je čas jít k veterináři nebo zkušenému akvaristovi.\n5. Zeptej se mě na další podrobnosti, které potřebuješ.",
+    "en": "{{role}}\n\nI have a problem in my aquarium and need advice. {{note}}\n\n=== DATA FROM THE APP ===\nAquarium:\n{{tank}}\n\nStock (count × species):\n{{stock}}\n\nApp verdict: {{verdict}}\nProblems the app found:\n{{issues}}\n=== END OF DATA ===\n\nWhat is happening (symptoms, what changed, how long it lasts): {{question}}\n\nTasks:\n1. List the most likely causes, most common first.\n2. Tell me what to measure or test (e.g. ammonia, nitrite, nitrate, pH, temperature) and which values are fine.\n3. What to do right now and over the next few days.\n4. When to see a vet or an experienced aquarist.\n5. Ask me for any further details you need."
+   }
+  },
+  "issue_explain": {
+   "label": {
+    "cs": "Vysvětlit varování",
+    "en": "Explain this warning"
+   },
+   "examples": {
+    "cs": [
+     "Proč je to problém?",
+     "Jak to opravit bez vyhazování ryb?",
+     "Je to opravdu tak vážné?",
+     "Co by se stalo, kdybych to nechal(a) být?"
+    ],
+    "en": [
+     "Why is this a problem?",
+     "How can I fix it without removing fish?",
+     "Is it really that serious?",
+     "What would happen if I left it as it is?"
+    ]
+   },
+   "template": {
+    "cs": "{{role}}\n\nMoje appka Akvárko mi ukázala varování a chci mu porozumět. {{note}}\n\n=== DATA Z APPKY ===\nVarování: {{issue}}\n\nAkvárium:\n{{tank}}\n\nOsádka (počet × druh):\n{{stock}}\n=== KONEC DAT ===\n\nMoje otázka: {{question}}\n\nÚkoly:\n1. Vysvětli jednoduše, proč je to problém a jak vážný.\n2. Je varování v mém případě oprávněné, nebo jde o přehnanou opatrnost? Zdůvodni.\n3. Navrhni konkrétní řešení od nejlevnějšího a nejméně drastického.\n4. Co se stane, když to nechám být.",
+    "en": "{{role}}\n\nMy Aquarko app showed me a warning and I want to understand it. {{note}}\n\n=== DATA FROM THE APP ===\nWarning: {{issue}}\n\nAquarium:\n{{tank}}\n\nStock (count × species):\n{{stock}}\n=== END OF DATA ===\n\nMy question: {{question}}\n\nTasks:\n1. Explain simply why this is a problem and how serious it is.\n2. Is the warning justified in my case, or is it overly cautious? Explain.\n3. Suggest concrete solutions, starting with the cheapest and least drastic.\n4. What happens if I leave it as it is."
+   }
+  },
+  "guide_topic": {
+   "label": {
+    "cs": "Vysvětlit podrobněji",
+    "en": "Explain in more detail"
+   },
+   "examples": {
+    "cs": [
+     "Vysvětli mi to jako úplnému začátečníkovi",
+     "Co přesně si mám koupit?",
+     "Jaké jsou nejčastější chyby?",
+     "Kolik to zhruba stojí?"
+    ],
+    "en": [
+     "Explain it to me like a total beginner",
+     "What exactly should I buy?",
+     "What are the most common mistakes?",
+     "Roughly how much does it cost?"
+    ]
+   },
+   "template": {
+    "cs": "{{role}}\n\nČtu průvodce pro začátečníky v appce Akvárko a chci téma pochopit do hloubky. {{note}}\n\n=== TÉMA Z APPKY ===\n{{topic}}\n=== KONEC DAT ===\n\nMoje otázka: {{question}}\n\nÚkoly:\n1. Vysvětli téma podrobněji a jednoduše, pro úplného začátečníka.\n2. Napiš, co přesně si mám koupit nebo připravit (s orientačními cenami).\n3. Vyjmenuj nejčastější chyby začátečníků.\n4. Ověř, jestli je to, co píše appka, správně, a případně to oprav.",
+    "en": "{{role}}\n\nI'm reading the beginner's guide in the Aquarko app and want to understand the topic in depth. {{note}}\n\n=== TOPIC FROM THE APP ===\n{{topic}}\n=== END OF DATA ===\n\nMy question: {{question}}\n\nTasks:\n1. Explain the topic in more detail and simply, for a complete beginner.\n2. Tell me exactly what to buy or prepare (with rough prices).\n3. List the most common beginner mistakes.\n4. Check whether what the app says is correct, and correct it if needed."
+   }
+  },
+  "feeding": {
+   "label": {
+    "cs": "Jak krmit",
+    "en": "How to feed"
+   },
+   "examples": {
+    "cs": [
+     "Kolik a jak často mám krmit?",
+     "Čím tyhle ryby krmit?",
+     "Jak je nakrmit, když odjedu na dovolenou?",
+     "Poznám, že je přikrmuji?"
+    ],
+    "en": [
+     "How much and how often should I feed?",
+     "What should I feed these fish?",
+     "How do I feed them while I'm on holiday?",
+     "How can I tell if I'm overfeeding?"
+    ]
+   },
+   "template": {
+    "cs": "{{role}}\n\nChci poradit s krmením v mém akváriu. {{note}}\n\n=== DATA Z APPKY ===\nAkvárium:\n{{tank}}\n\nOsádka (počet × druh, údaje z naší databáze):\n{{stock}}\n\nDoporučení appky: {{feeding}}\n=== KONEC DAT ===\n\nMoje otázka: {{question}}\n\nÚkoly:\n1. Řekni, čím, kolikrát denně a jak velkými dávkami krmit tuto osádku.\n2. Jak zajistit, aby se dostalo i na plaché ryby nebo ryby u dna.\n3. Jak poznám překrmování a co dělat, když k němu dojde.\n4. Jak krmit při odjezdu na pár dní a na delší dovolenou (krmítko, pauza…).\n5. Ověř údaje o potravě v datech a oprav je, pokud je něco špatně.",
+    "en": "{{role}}\n\nI'd like advice on feeding my aquarium. {{note}}\n\n=== DATA FROM THE APP ===\nAquarium:\n{{tank}}\n\nStock (count × species, data from our database):\n{{stock}}\n\nApp recommendation: {{feeding}}\n=== END OF DATA ===\n\nMy question: {{question}}\n\nTasks:\n1. Tell me what, how many times a day and in what portions to feed this stock.\n2. How to make sure shy fish or bottom dwellers get food too.\n3. How to recognise overfeeding and what to do about it.\n4. How to feed when I'm away for a few days and for a longer holiday (feeder, a pause…).\n5. Check the food information in the data and correct it if anything is wrong."
+   }
+  }
+ }
+}

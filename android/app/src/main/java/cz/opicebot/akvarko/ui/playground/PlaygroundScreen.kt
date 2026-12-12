@@ -1,6 +1,16 @@
 package cz.opicebot.akvarko.ui.playground
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.MenuBook
+import cz.opicebot.akvarko.ai.AskAiContext
+import cz.opicebot.akvarko.ai.AskIntent
+import cz.opicebot.akvarko.data.WaterType
+import cz.opicebot.akvarko.ui.ai.AskAiButton
+import cz.opicebot.akvarko.ui.ai.AskAiChip
+import cz.opicebot.akvarko.ui.guide.Guide
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -94,7 +104,7 @@ object PlaygroundState {
     val volumeInt get() = volume.toIntOrNull()?.takeIf { it in 1..10000 }
     val tempDouble get() = temp.replace(',', '.').toDoubleOrNull()?.takeIf { it in 5.0..40.0 }
     /** Typická teplota pro typ vody – pravidla typ vody neznají, takže bez zadané teploty počítáme s ní (jako web). */
-    val defaultTemp get() = if (water == "COLD") 18.0 else 25.0
+    val defaultTemp get() = WaterType.defaultTemp(water)
     val effectiveTemp get() = tempDouble ?: defaultTemp
 
     fun clear() { volume = "100"; water = "TROPICAL"; temp = ""; stock = emptyList() }
@@ -137,19 +147,15 @@ object PlaygroundState {
     }
 }
 
-private class Preset(val cs: String, val en: String, val volume: Int, val water: String, val temp: String, val stock: List<Pair<String, Int>>)
+private class Preset(val title: String, val volume: Int, val water: String, val temp: String, val stock: List<Pair<String, Int>>)
 
-private val PRESETS = listOf(
-    Preset("Klidná komunita", "Calm community", 100, "TROPICAL", "25",
-        listOf("hemigrammus-erythrozonus" to 8, "corydoras-aeneus" to 6, "ancistrus-sp" to 1)),
-    Preset("Studená voda", "Cold water", 150, "COLD", "20",
-        listOf("tanichthys-albonubes" to 6, "corydoras-paleatus" to 6, "danio-rerio" to 6)),
-    Preset("Problémová kombinace", "Troublesome mix", 60, "TROPICAL", "26",
-        listOf("betta-splendens" to 2, "puntigrus-tetrazona" to 6, "neocaridina-davidi" to 5, "pterophyllum-scalare" to 2)),
+private fun troublePreset() = Preset(
+    tr("Problémová kombinace", "Troublesome mix"), 60, "TROPICAL", "26",
+    listOf("betta-splendens" to 2, "puntigrus-tetrazona" to 6, "neocaridina-davidi" to 5, "pterophyllum-scalare" to 2),
 )
 
 @Composable
-fun PlaygroundScreen(onBack: () -> Unit, onCreated: (aquariumId: Long) -> Unit, initialSpeciesId: String? = null) {
+fun PlaygroundScreen(onBack: () -> Unit, onCreated: (aquariumId: Long) -> Unit, initialSpeciesId: String? = null, onGuide: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val speciesData by AppGraph.species.state.collectAsStateWithLifecycle()
@@ -182,8 +188,14 @@ fun PlaygroundScreen(onBack: () -> Unit, onCreated: (aquariumId: Long) -> Unit, 
 
     val items = remember(st.stock, speciesData) { st.stock.mapNotNull { (id, n) -> speciesData[id]?.let { StockItem(it, n) } } }
     val volumeL = st.volumeInt
-    val report = remember(items, volumeL, st.temp) {
-        if (volumeL == null) null else Compatibility.analyze(volumeL, st.effectiveTemp, items)
+    val report = remember(items, volumeL, st.temp, st.water) {
+        if (volumeL == null) null else Compatibility.analyze(volumeL, st.effectiveTemp, items, st.water)
+    }
+    val presets = remember(speciesData, cz.opicebot.akvarko.i18n.AppLang.code) {
+        // dvě osvědčené kombinace pro začátečníky z průvodce (teplá + studená sladká) + varovný příklad
+        val combos = Guide.combos(context).filter { it.level == "beginner" }
+        val picked = (combos.filter { it.water == "TROPICAL" }.take(1) + combos.filter { it.water == "COLD" }.take(1)).ifEmpty { combos.take(2) }
+        picked.map { Preset(it.title, it.volume, it.water, Compatibility.fmt(it.temp), it.stock) } + troublePreset()
     }
 
     val matches = remember(items, volumeL, st.temp, st.water, speciesData) {
@@ -232,15 +244,19 @@ fun PlaygroundScreen(onBack: () -> Unit, onCreated: (aquariumId: Long) -> Unit, 
             item(key = "presets") {
                 Column {
                     SectionTitle(tr("Rychlé nápady", "Quick ideas"), Modifier.padding(top = 4.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PRESETS.forEach { p ->
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        presets.forEach { p ->
                             GlassButton(onClick = {
                                 st.touched = true
                                 st.volume = p.volume.toString(); st.water = p.water; st.temp = p.temp; st.stock = p.stock
-                            }, height = 40.dp, horizontalPadding = 12.dp, modifier = Modifier.weight(1f, fill = false)) {
-                                Text(tr(p.cs, p.en), style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                            }, height = 40.dp, horizontalPadding = 12.dp, modifier = Modifier.widthIn(max = 220.dp)) {
+                                Text(p.title, style = MaterialTheme.typography.labelMedium, maxLines = 2)
                             }
                         }
+                    }
+                    GlassButton(onClick = onGuide, height = 40.dp, horizontalPadding = 12.dp, modifier = Modifier.padding(top = 8.dp)) {
+                        Icon(Icons.Rounded.MenuBook, null, Modifier.size(18.dp))
+                        Text(tr("Osvědčené kombinace", "Proven combinations"), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -254,9 +270,15 @@ fun PlaygroundScreen(onBack: () -> Unit, onCreated: (aquariumId: Long) -> Unit, 
                             isError = volumeL == null, modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(st.water == "TROPICAL", { st.touched = true; st.water = "TROPICAL" }, label = { Text(tr("Tropické", "Tropical")) })
-                            FilterChip(st.water == "COLD", { st.touched = true; st.water = "COLD" }, label = { Text(tr("Studenovodní", "Cold-water")) })
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            WaterType.entries.forEach { w ->
+                                FilterChip(
+                                    st.water == w.id, { st.touched = true; st.water = w.id },
+                                    label = { Text(w.title) }, leadingIcon = { Icon(w.icon, null, Modifier.size(18.dp)) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            Text(WaterType.of(st.water).subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         OutlinedTextField(
                             st.temp, { st.touched = true; st.temp = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(4) },
@@ -295,7 +317,16 @@ fun PlaygroundScreen(onBack: () -> Unit, onCreated: (aquariumId: Long) -> Unit, 
                     Text(tr("Přidat rybu", "Add a fish"))
                 }
             }
-            item(key = "result") { ResultCard(report, volumeL != null, items.isEmpty()) }
+            item(key = "result") {
+                ResultCard(report, volumeL != null, items.isEmpty()) { i ->
+                    AskAiChip(AskAiContext(volumeL, st.water, st.effectiveTemp, items, report, issue = "${i.title}: ${i.detail}"), AskIntent.ISSUE_EXPLAIN)
+                }
+            }
+            if (volumeL != null) {
+                item(key = "ask") {
+                    AskAiButton(AskAiContext(volumeL = volumeL, waterType = st.water, temp = st.effectiveTemp, stock = items), listOf(AskIntent.PLAN_TANK), Modifier.fillMaxWidth())
+                }
+            }
             if (volumeL != null) {
                 item(key = "matches") {
                     MatchesCard(matches, items.isEmpty(), report?.level == Level.BAD) { sp -> st.setCount(sp.id, maxOf(sp.school, 1)) }
@@ -352,7 +383,7 @@ fun PlaygroundScreen(onBack: () -> Unit, onCreated: (aquariumId: Long) -> Unit, 
 }
 
 @Composable
-private fun ResultCard(report: cz.opicebot.akvarko.compat.Report?, volumeOk: Boolean, empty: Boolean) {
+private fun ResultCard(report: cz.opicebot.akvarko.compat.Report?, volumeOk: Boolean, empty: Boolean, issueExtra: @Composable (cz.opicebot.akvarko.compat.Issue) -> Unit = {}) {
     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Hero, shape = RoundedCornerShape(26.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
@@ -387,6 +418,7 @@ private fun ResultCard(report: cz.opicebot.akvarko.compat.Report?, volumeOk: Boo
                             Column {
                                 Text(i.title, style = MaterialTheme.typography.titleSmall, color = i.level.color())
                                 Text(i.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                issueExtra(i)
                             }
                         }
                     }
@@ -421,8 +453,9 @@ private class Match(val species: Species, val reason: String, val detail: String
 
 /** Typ vody: rozsah druhu musí zahrnout zadanou teplotu, jinak typickou (studená 18 °C, tropická 25 °C). */
 private fun waterOk(s: Species, water: String, temp: Double?): Boolean {
-    val t = temp ?: if (water == "COLD") 18.0 else 25.0
-    return s.tMin <= t && t <= s.tMax
+    val t = temp ?: WaterType.defaultTemp(water)
+    val waterFits = if (water == "MARINE") s.isMarine || s.isBrackish else !s.isMarine
+    return waterFits && s.tMin <= t && t <= s.tMax
 }
 
 private fun joinList(parts: List<String>, and: String): String =
@@ -433,7 +466,7 @@ private fun joinList(parts: List<String>, and: String): String =
  * seřazené: ryby, mírumilovné, s rezervou v objemu, vrstva nádrže, kterou ještě nikdo neobývá, odolnější (širší teplota a pH).
  */
 private fun bestMatches(volumeL: Int, temp: Double?, water: String, items: List<StockItem>, all: List<Species>, limit: Int = 8): List<Match> {
-    val ok = Compatibility.suggestions(volumeL, temp, items, all.filter { waterOk(it, water, temp) }, Int.MAX_VALUE)
+    val ok = Compatibility.suggestions(volumeL, temp, items, all.filter { waterOk(it, water, temp) }, Int.MAX_VALUE, water)
     val layers = items.map { it.species.layer }.toSet()
     val ranked = ok.sortedWith(
         compareBy<Species> { if (it.isFish) 0 else 1 }

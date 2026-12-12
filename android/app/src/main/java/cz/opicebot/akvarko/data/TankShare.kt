@@ -163,7 +163,7 @@ object TankShare {
             a.copy(
                 name = snap.str("name")?.takeIf { it.isNotBlank() } ?: tank.name.ifBlank { a.name },
                 volumeL = snap.int("volumeL")?.coerceIn(1, 10000) ?: a.volumeL,
-                waterType = snap.str("waterType")?.takeIf { it == "COLD" || it == "TROPICAL" } ?: a.waterType,
+                waterType = snap.str("waterType")?.takeIf { WaterType.isValid(it) } ?: a.waterType,
                 targetTemp = if (snap.containsKey("targetTemp")) temp else a.targetTemp,
             )
         )
@@ -236,7 +236,7 @@ object TankShare {
             Aquarium(
                 name = snap?.str("name")?.takeIf { it.isNotBlank() } ?: tank.name.ifBlank { tr("Sdílené akvárium", "Shared aquarium") },
                 volumeL = snap?.int("volumeL")?.coerceIn(1, 10000) ?: 100,
-                waterType = snap?.str("waterType")?.takeIf { it == "COLD" || it == "TROPICAL" } ?: "TROPICAL",
+                waterType = snap?.str("waterType")?.takeIf { WaterType.isValid(it) } ?: "TROPICAL",
                 targetTemp = temp,
             )
         )

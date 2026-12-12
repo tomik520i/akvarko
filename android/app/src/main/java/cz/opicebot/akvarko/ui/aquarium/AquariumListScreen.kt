@@ -65,7 +65,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.opicebot.akvarko.AppGraph
 import cz.opicebot.akvarko.compat.Compatibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material3.Surface
 import cz.opicebot.akvarko.data.AquariumActions
+import cz.opicebot.akvarko.data.WaterType
 import cz.opicebot.akvarko.data.db.Aquarium
 import cz.opicebot.akvarko.feed.FeedScheduler
 import cz.opicebot.akvarko.ui.EmptyState
@@ -77,7 +82,7 @@ import cz.opicebot.akvarko.ui.species.SpeciesImage
 import kotlinx.coroutines.launch
 
 @Composable
-fun AquariumListScreen(onOpen: (Long) -> Unit, onPlayground: () -> Unit = {}) {
+fun AquariumListScreen(onOpen: (Long) -> Unit, onPlayground: () -> Unit = {}, onGuide: () -> Unit = {}) {
     val dao = AppGraph.dao
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -131,6 +136,17 @@ fun AquariumListScreen(onOpen: (Long) -> Unit, onPlayground: () -> Unit = {}) {
                         }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                GlassCard(Modifier.fillMaxWidth(), onClick = onGuide, style = GlassStyle.Light, shape = RoundedCornerShape(22.dp)) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.MenuBook, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Začínáš? Průvodce pro začátečníky", "New to fishkeeping? Beginner's guide"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(tr("Teplá, studená nebo mořská voda – co si vybrat.", "Warm, cold or marine water – what to pick."), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(28.dp))
                 newVersion?.let { UpdateBanner(it); Spacer(Modifier.height(14.dp)) }
                 PlayHint()
@@ -141,10 +157,22 @@ fun AquariumListScreen(onOpen: (Long) -> Unit, onPlayground: () -> Unit = {}) {
             ) {
                 if (newVersion != null) item(key = "update") { UpdateBanner(newVersion) }
                 if (!canNotify && feedTimes.any { it.enabled }) item(key = "notif") { NotificationsOffBanner(recheckNotify) }
+                item(key = "tools") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton(onClick = onPlayground, height = 40.dp, horizontalPadding = 12.dp, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.SetMeal, null, Modifier.size(18.dp))
+                            Text(tr("Zkušební akvárko", "Playground"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                        GlassButton(onClick = onGuide, height = 40.dp, horizontalPadding = 12.dp, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.MenuBook, null, Modifier.size(18.dp))
+                            Text(tr("Průvodce", "Guide"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                    }
+                }
                 items(list, key = { it.id }) { a ->
                     val entries = stock.filter { it.aquariumId == a.id }
                     val items = AquariumActions.stockItems(entries)
-                    val report = remember(a, entries) { Compatibility.analyze(a.volumeL, a.targetTemp, items) }
+                    val report = remember(a, entries) { Compatibility.analyze(a.volumeL, a.targetTemp, items, a.waterType) }
                     val next = feedTimes.filter { it.aquariumId == a.id }.mapNotNull { FeedScheduler.nextTrigger(it) }.minOrNull()
                     val lastFed = fedLog.firstOrNull { it.aquariumId == a.id }
                     val fedTimes = fedLog.filter { it.aquariumId == a.id }.map { it.at }
@@ -197,6 +225,7 @@ fun AquariumListScreen(onOpen: (Long) -> Unit, onPlayground: () -> Unit = {}) {
         AquariumDialog(
             initial = null,
             onDismiss = { showCreate = false },
+            onOpenGuide = { showCreate = false; onGuide() },
             onSave = { name, vol, type, temp ->
                 showCreate = false
                 scope.launch {
@@ -294,6 +323,7 @@ private fun AquariumCard(
 fun AquariumDialog(
     initial: Aquarium?,
     onDismiss: () -> Unit,
+    onOpenGuide: (() -> Unit)? = null,
     onSave: (name: String, volume: Int, waterType: String, temp: Double?) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
@@ -315,13 +345,39 @@ fun AquariumDialog(
                     label = { Text(tr("Objem (litry)", "Volume (litres)")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(type == "TROPICAL", { type = "TROPICAL" }, label = { Text(tr("Tropické", "Tropical")) })
-                    FilterChip(type == "COLD", { type = "COLD" }, label = { Text(tr("Studenovodní", "Cold-water")) })
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Typ vody", "Water type"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    if (onOpenGuide != null) {
+                        TextButton(onClick = onOpenGuide) {
+                            Icon(Icons.AutoMirrored.Rounded.HelpOutline, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(tr("Nevíš? Porovnání typů", "Not sure? Compare types"), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+                WaterType.entries.forEach { w ->
+                    val sel = type == w.id
+                    Surface(
+                        onClick = { type = w.id },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(w.icon, null, Modifier.size(24.dp), tint = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(w.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(w.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (sel) Icon(Icons.Default.Check, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 }
                 OutlinedTextField(
                     temp, { temp = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(4) },
                     label = { Text(tr("Teplota vody °C (nepovinné)", "Water temperature °C (optional)")) }, singleLine = true,
+                    placeholder = { Text(Compatibility.fmt(WaterType.defaultTemp(type))) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 if (initial == null) {

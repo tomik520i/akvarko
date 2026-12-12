@@ -97,6 +97,11 @@ import cz.opicebot.akvarko.compat.StockItem
 import cz.opicebot.akvarko.data.AquariumActions
 import cz.opicebot.akvarko.data.Species
 import cz.opicebot.akvarko.data.db.Aquarium
+import cz.opicebot.akvarko.ai.AskAiContext
+import cz.opicebot.akvarko.ai.AskIntent
+import cz.opicebot.akvarko.data.WaterType
+import cz.opicebot.akvarko.ui.ai.AskAiButton
+import cz.opicebot.akvarko.ui.ai.AskAiChip
 import cz.opicebot.akvarko.data.db.FeedLog
 import cz.opicebot.akvarko.data.db.FeedTime
 import cz.opicebot.akvarko.data.db.StockEntry
@@ -116,7 +121,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> Unit, onOpenSpecies: (String) -> Unit) {
+fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> Unit, onOpenSpecies: (String) -> Unit, onOpenGuide: () -> Unit = {}) {
     val dao = AppGraph.dao
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -130,7 +135,7 @@ fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> 
 
     val a = aquarium
     val items = AquariumActions.stockItems(stock)
-    val report = remember(a, stock) { a?.let { Compatibility.analyze(it.volumeL, it.targetTemp, items) } }
+    val report = remember(a, stock) { a?.let { Compatibility.analyze(it.volumeL, it.targetTemp, items, it.waterType) } }
 
     var feedSignal by remember { mutableIntStateOf(0) }
     GlassPage(
@@ -159,7 +164,7 @@ fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> 
     }
 
     if (editing && a != null) {
-        AquariumDialog(a, onDismiss = { editing = false }) { name, vol, type, temp ->
+        AquariumDialog(a, onDismiss = { editing = false }, onOpenGuide = { editing = false; onOpenGuide() }) { name, vol, type, temp ->
             editing = false
             scope.launch { AquariumActions.update(a.copy(name = name, volumeL = vol, waterType = type, targetTemp = temp)) }
         }
@@ -197,7 +202,7 @@ private fun HeaderCard(a: Aquarium, report: Report, items: List<StockItem>, last
         Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "${a.volumeL} l · ${if (a.waterType == "COLD") tr("studenovodní", "cold-water") else tr("tropické", "tropical")}" +
+                    "${a.volumeL} l · ${WaterType.of(a.waterType).short}" +
                         (a.targetTemp?.let { " · ${Compatibility.fmt(it)} °C" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -323,6 +328,12 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
                 }
             }
         }
+        if (items.isNotEmpty()) {
+            item {
+                val feedText = tr("Doporučené krmení podle osádky: $perDay× denně", "Recommended feeding for this stock: $perDay× a day")
+                AskAiChip(AskAiContext(a.volumeL, a.waterType, a.targetTemp, items, feeding = feedText), AskIntent.FEEDING)
+            }
+        }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassButton(onClick = { addingNew = true }, modifier = Modifier.weight(1f), tint = MaterialTheme.colorScheme.primary) {
@@ -408,7 +419,7 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
 private fun CompatTab(a: Aquarium, report: Report, items: List<StockItem>, onOpenSpecies: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf<Species?>(null) }
-    val suggestions = remember(a, items) { Compatibility.suggestions(a.volumeL, a.targetTemp, items, AppGraph.species.all, 15) }
+    val suggestions = remember(a, items) { Compatibility.suggestions(a.volumeL, a.targetTemp, items, AppGraph.species.all, 15, a.waterType) }
 
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (items.isEmpty()) {
@@ -441,7 +452,18 @@ private fun CompatTab(a: Aquarium, report: Report, items: List<StockItem>, onOpe
                     }
                 }
             }
-            items(report.issues) { IssueCard(it) }
+            item {
+                AskAiButton(
+                    AskAiContext(a.volumeL, a.waterType, a.targetTemp, items, report = report),
+                    listOf(AskIntent.TANK_CHECK, AskIntent.PROBLEM, AskIntent.FEEDING),
+                    Modifier.fillMaxWidth(),
+                )
+            }
+            items(report.issues) { i ->
+                IssueCard(i) {
+                    AskAiChip(AskAiContext(a.volumeL, a.waterType, a.targetTemp, items, report, issue = "${i.title}: ${i.detail}"), AskIntent.ISSUE_EXPLAIN)
+                }
+            }
             item { Column { TankCommunitySection(items, onOpenSpecies) } }
         }
         item { SectionTitle(tr("Co můžu přidat", "What can I add")) }
@@ -484,7 +506,7 @@ private fun CompatTab(a: Aquarium, report: Report, items: List<StockItem>, onOpe
 }
 
 @Composable
-private fun IssueCard(issue: Issue) {
+private fun IssueCard(issue: Issue, extra: @Composable () -> Unit = {}) {
     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light, tint = issue.level.color().copy(alpha = 0.10f)) {
         Row(Modifier.padding(12.dp)) {
             LevelDot(issue.level, Modifier.padding(top = 5.dp))
@@ -492,6 +514,7 @@ private fun IssueCard(issue: Issue) {
             Column {
                 Text(issue.title, style = MaterialTheme.typography.titleSmall)
                 Text(issue.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                extra()
             }
         }
     }

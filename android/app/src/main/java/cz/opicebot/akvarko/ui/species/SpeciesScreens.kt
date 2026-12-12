@@ -75,6 +75,7 @@ import cz.opicebot.akvarko.ui.glass.LocalBackdrop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -148,7 +149,10 @@ fun SpeciesListScreen(onOpen: (String) -> Unit, onAdd: () -> Unit = {}, onQueue:
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
     val verified = settings?.verified == true
     val admin = settings?.isAdmin == true
-    val found = remember(query, data) { data.search(query) }
+    var waterFilter by rememberSaveable { mutableIntStateOf(0) }   // 0 vše, 1 sladkovodní, 2 mořské
+    val found = remember(query, data, waterFilter) {
+        data.search(query).filter { waterFilter == 0 || (waterFilter == 2) == it.isMarine }
+    }
     val hasCommunity = remember(data) { data.community.isNotEmpty() }
     val results = if (byRating && hasCommunity) {
         remember(found) { found.filter { it.community }.sortedWith(compareByDescending<Species> { it.rating ?: -1.0 }.thenByDescending { it.ratings }.thenBy { it.name }) }
@@ -181,6 +185,10 @@ fun SpeciesListScreen(onOpen: (String) -> Unit, onAdd: () -> Unit = {}, onQueue:
                             Text(tr("Ke schválení", "To review") + (queueCount?.let { " ($it)" } ?: ""))
                         }
                     }
+                    GlassSegmented(
+                        listOf(tr("Vše", "All"), tr("Sladkovodní", "Freshwater"), tr("Mořské", "Marine")),
+                        waterFilter, { waterFilter = it },
+                    )
                     if (hasCommunity) {
                         GlassSegmented(
                             listOf(tr("Podle skupin", "By group"), tr("Komunitní podle hodnocení", "Community by rating")),
@@ -199,8 +207,10 @@ fun SpeciesListScreen(onOpen: (String) -> Unit, onAdd: () -> Unit = {}, onQueue:
                 }
             } else if (query.isBlank() && !byRating) {
                 data.groups.forEach { g ->
+                    val inGroup = results.filter { it.group == g }
+                    if (inGroup.isEmpty()) return@forEach
                     item(key = "h-$g") { SectionTitle(groupName(g)) }
-                    items(results.filter { it.group == g }, key = { it.id }) { s -> SpeciesRow(s, { onOpen(s.id) }) }
+                    items(inGroup, key = { it.id }) { s -> SpeciesRow(s, { onOpen(s.id) }) }
                 }
             } else {
                 items(results, key = { it.id }) { s -> SpeciesRow(s, { onOpen(s.id) }) }
@@ -308,6 +318,8 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
                 Icon(Icons.Rounded.Hub, null, Modifier.size(18.dp))
                 Text(tr("S kým se snese – mapa", "Who it gets along with – map"))
             }
+
+            cz.opicebot.akvarko.ui.ai.AskAiButton(cz.opicebot.akvarko.ai.AskAiContext(species = s), listOf(cz.opicebot.akvarko.ai.AskIntent.SPECIES_CHECK), Modifier.padding(top = 8.dp))
 
             val flags = buildList {
                 if (s.isAmphibian) add(Icons.Rounded.Warning to tr("Obojživelník – nepatří do akvária s rybami", "Amphibian – not for tanks with fish"))

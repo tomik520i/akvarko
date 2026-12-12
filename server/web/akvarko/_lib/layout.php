@@ -6,7 +6,7 @@ require_once __DIR__ . '/web_auth.php';
 
 const AKV_SUPPORT_URL = 'https://opicebot.cz/?public=prdelniopice&donation2=prdelniopice';
 const AKV_GITHUB_URL = 'https://github.com/tomik520i/akvarko';
-const AKV_ASSET_V = '15';
+const AKV_ASSET_V = '18';
 
 /**
  * Všechny druhy pro web (vestavěné s opravami + komunitní, viz _lib/species.php).
@@ -61,6 +61,7 @@ function akv_page_start(string $title, string $active = '', bool $narrow = true,
     $nav = [
         'druhy'   => ['fish', t('Ryby', 'Fish')],
         'mapa'    => ['diagram-project', t('Mapa', 'Map')],
+        'zaciname' => ['seedling', t('Začínáme', 'Getting started')],
         'playground' => ['flask', t('Zkušební akvárko', 'Playground')],
         'napady'  => ['lightbulb', t('Nápady', 'Ideas')],
         'stazeni' => ['download', t('Stažení', 'Download')],

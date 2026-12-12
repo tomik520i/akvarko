@@ -37,6 +37,7 @@ data class Species(
     val aka: List<String> = emptyList(),
     val group: String,
     val kind: String = "fish",          // fish | shrimp | snail | amphibian (axolotl)
+    val water: String = "fresh",        // fresh sladká | brackish brakická | marine mořská (chybí = fresh)
     val tMin: Double,
     val tMax: Double,
     val phMin: Double,
@@ -75,6 +76,9 @@ data class Species(
     val isShrimp get() = kind == "shrimp"
     val isSnail get() = kind == "snail"
     val isAmphibian get() = kind == "amphibian"
+    val isMarine get() = water == "marine"
+    val isBrackish get() = water == "brackish"
+    val isFresh get() = !isMarine && !isBrackish
 
     /** Komunitní druh, který admin už schválil. */
     val isApproved get() = community && status == "approved"
@@ -346,7 +350,7 @@ class SpeciesRepository(context: Context) {
         private val BOOL_FIELDS = setOf("nip", "longFins", "snails", "males", "community", "mine")
         private val NUM_FIELDS = setOf("tMin", "tMax", "phMin", "phMax", "size", "pred", "rating")
         private val INT_FIELDS = setOf("vol", "school", "shrimp", "feed", "ratings")
-        private val STR_FIELDS = setOf("id", "latin", "cz", "en", "group", "kind", "temper", "layer", "diet", "dietEn", "note", "noteEn", "status", "sources")
+        private val STR_FIELDS = setOf("id", "latin", "cz", "en", "group", "kind", "temper", "water", "layer", "diet", "dietEn", "note", "noteEn", "status", "sources")
 
         /** Srovná typy polí druhu ze serveru (0/1 místo bool, čísla jako text, aka jako text…). */
         fun normalizeSpeciesJson(o: JsonObject): JsonObject = buildJsonObject {

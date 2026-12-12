@@ -15,6 +15,8 @@
   function pair(a, b) {
     const out = [];
     const add = (lvl, txt) => out.push([lvl, txt]);
+    const ma = a.water === 'marine', mb = b.water === 'marine';
+    if (ma !== mb) add(2, T(`${(ma ? b : a).name} je sladkovodní, ${(ma ? a : b).name} mořský`, `${(ma ? b : a).name} is freshwater, ${(ma ? a : b).name} is marine`));
     const lo = Math.max(a.tMin, b.tMin), hi = Math.min(a.tMax, b.tMax);
     if (lo > hi) add(2, T(`Nesedí teplota (${num(a.tMin)}–${num(a.tMax)} vs. ${num(b.tMin)}–${num(b.tMax)} °C)`, `Temperature mismatch (${num(a.tMin)}–${num(a.tMax)} vs. ${num(b.tMin)}–${num(b.tMax)} °C)`));
     else if (hi - lo < 1) add(1, T(`Úzké společné teploty: ${num(lo)}–${num(hi)} °C`, `Narrow shared temperature: ${num(lo)}–${num(hi)} °C`));
@@ -208,6 +210,7 @@
             <button type="button" class="sp-row" data-pick="${esc(o.s.id)}"><img src="${img(o.s.id)}" alt="" width="40" height="30" loading="lazy"><b>${esc(o.s.name)}</b></button>
             ${expBadge(o.e) ? `<span class="badges">${expBadge(o.e)}</span>` : ''}
             ${o.v.reasons.length ? `<small>${o.v.reasons.map(esc).join(' · ')}</small>` : ''}
+            ${o.v.reasons.length && window.AkvAskAi ? `<button type="button" class="askai-link" data-ask="${esc(o.s.id)}">${fa('wand-magic-sparkles')} ${T('Zeptat se AI', 'Ask an AI')}</button>` : ''}
           </li>`).join('')}</ul>` : `<p class="muted">${T('Žádný druh.', 'None.')}</p>`}
       </div>`).join('');
   }
@@ -248,6 +251,17 @@
   }
   sel.addEventListener('change', () => select(sel.value));
   document.addEventListener('click', e => {
+    const ask = e.target.closest('[data-ask]');
+    if (ask && window.AkvAskAi && current && byId[ask.dataset.ask]) {
+      e.preventDefault();
+      const a = byId[current], b = byId[ask.dataset.ask];
+      const marine = a.water === 'marine' || b.water === 'marine';
+      const v = pair(a, b);
+      window.AkvAskAi.open({ intent: 'issue_explain', lang: data.lang, data: {
+        volume: Math.max(a.vol || 0, b.vol || 0) || 100, water: marine ? 'MARINE' : 'TROPICAL', temp: Math.round(((Math.max(a.tMin, b.tMin) + Math.min(a.tMax, b.tMax)) / 2) * 10) / 10 || a.tMin,
+        stock: [{ species: a, count: 1 }, { species: b, count: 1 }], issue: `${a.name} + ${b.name}: ${v.reasons.join('; ')}` } });
+      return;
+    }
     const b = e.target.closest('[data-pick]');
     if (b) { e.preventDefault(); select(b.dataset.pick, true); }
   });

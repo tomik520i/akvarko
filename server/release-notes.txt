@@ -1,4 +1,5 @@
-Zkušební akvárko: poskládej si akvárko nanečisto, hned uvidíš, jestli se ryby snesou – a založ ho jedním klepnutím
-Nejlepší shody: zkušební akvárko samo nabídne druhy, které se k osádce hodí
-Komunitní mapa soužití přímo v appce – funguje i bez internetu
-Zkušební akvárko najdeš i na webu: opicebot.cz/akvarko/playground
+Mořská akvária: nový typ vody a prvních 10 mořských druhů (klauni, bodloci, kreveta čistič…)
+Srozumitelnější typy vody: teplá sladká, studená sladká a mořská – s popisem, co který znamená
+Průvodce Začínáme: srovnání typů akvárií, 12 tipů do začátku a osvědčené kombinace pro začátečníky
+Zeptat se AI: připravený dotaz k tvému akváriu na jedno klepnutí – vlož ho do ChatGPT, Claude či jiné AI
+Filtr sladkovodní / mořské v knihovně druhů

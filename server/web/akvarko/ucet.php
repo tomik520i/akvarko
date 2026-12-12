@@ -543,7 +543,7 @@ akv_page_start(t('Můj účet', 'My account'), 'ucet', false);
       </header>
       <p class="muted tank-meta">
         <?= fa('droplet') ?> <?= (int)$a['volume_l'] ?> l ·
-        <?= $a['water_type'] === 'COLD' ? t('studená voda', 'cold water') : t('tropická', 'tropical') ?>
+        <?= $a['water_type'] === 'COLD' ? t('studená sladká', 'cold fresh') : ($a['water_type'] === 'MARINE' ? t('mořská', 'marine') : t('teplá sladká', 'warm fresh')) ?>
         <?= $a['target_temp'] !== null ? ' · ' . fa('temperature-half') . ' ' . h(akv_num((float)$a['target_temp'])) . ' °C' : '' ?>
         · <?= $animals ?> <?= akv_plural($animals, 'obyvatel', 'obyvatelé', 'obyvatel', 'animal', 'animals') ?>
       </p>

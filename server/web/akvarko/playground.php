@@ -5,8 +5,15 @@ require __DIR__ . '/_lib/layout.php';
 require __DIR__ . '/_lib/community.php';
 
 $species = akv_web_species();
+$guide = json_decode((string)@file_get_contents(__DIR__ . '/media/guide.json'), true) ?: [];
+$lw = static fn($v): string => is_array($v) ? (string)($v[akv_lang()] ?? $v['cs'] ?? '') : (string)$v;
+$combos = [];
+$wl = ['TROPICAL' => 'T', 'COLD' => 'C', 'MARINE' => 'M'];
+foreach (($guide['combos'] ?? []) as $c) {
+    $combos[] = ['id' => $c['id'], 'title' => $lw($c['title']), 'vol' => (int)$c['volume'], 'water' => $wl[$c['water']] ?? 'T', 'temp' => (float)$c['temp'], 'stock' => $c['stock'], 'level' => $c['level'] ?? 'beginner'];
+}
 $first = (string)($species[0]['id'] ?? 'paracheirodon-innesi');
-akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['compat.js', 'playground.js']);
+akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['compat.js', 'askai.js', 'playground.js']);
 ?>
 <h1><?= fa('flask') ?> <?= t('Zkušební akvárko', 'Playground') ?></h1>
 <p class="lead"><?= t(
@@ -27,9 +34,10 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
       </div>
       <div class="pg-row">
         <span id="pg-water-l"><?= t('Typ vody', 'Water type') ?></span>
-        <div class="pg-chips" role="group" aria-labelledby="pg-water-l">
-          <button type="button" class="chip on" data-water="T" aria-pressed="true"><?= fa('sun') ?> <?= t('Tropické', 'Tropical') ?></button>
-          <button type="button" class="chip" data-water="C" aria-pressed="false"><?= fa('snowflake') ?> <?= t('Studenovodní', 'Cold-water') ?></button>
+        <div class="pg-water" role="group" aria-labelledby="pg-water-l">
+          <button type="button" class="pg-wopt on" data-water="T" aria-pressed="true"><?= fa('sun') ?><span><b><?= t('Teplá sladká voda', 'Warm freshwater') ?></b><small><?= t('s topítkem · 22–28 °C · nejvíc druhů', 'heated · 22–28 °C · most species') ?></small></span></button>
+          <button type="button" class="pg-wopt" data-water="C" aria-pressed="false"><?= fa('snowflake') ?><span><b><?= t('Studená sladká voda', 'Cold freshwater') ?></b><small><?= t('bez topítka · pokojová teplota 16–22 °C', 'unheated · room temperature 16–22 °C') ?></small></span></button>
+          <button type="button" class="pg-wopt" data-water="M" aria-pressed="false"><?= fa('water') ?><span><b><?= t('Mořská voda', 'Marine (saltwater)') ?></b><small><?= t('slaná · 24–27 °C · pro pokročilé', 'salt · 24–27 °C · for advanced keepers') ?></small></span></button>
         </div>
       </div>
       <div class="pg-row">
@@ -44,11 +52,11 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
       <p class="muted" id="pg-empty"><?= t('Zatím prázdno – přidej druh z nabídky níž nebo zkus ukázku.', 'Empty so far – add a species below or try an example.') ?></p>
       <div class="pg-presets">
         <span class="muted"><?= t('Ukázky:', 'Examples:') ?></span>
-        <button type="button" class="chip" data-preset="calm"><?= fa('leaf') ?> <?= t('Klidná komunita', 'Peaceful community') ?></button>
-        <button type="button" class="chip" data-preset="cold"><?= fa('snowflake') ?> <?= t('Studená voda', 'Cold water') ?></button>
+        <span class="pg-combo-chips" id="pg-combos"></span>
         <button type="button" class="chip" data-preset="bad"><?= fa('triangle-exclamation') ?> <?= t('Problémová kombinace', 'Problem mix') ?></button>
         <button type="button" class="chip" data-preset="clear"><?= fa('trash-can') ?> <?= t('Vyprázdnit', 'Clear') ?></button>
       </div>
+      <p class="pg-hint-link"><a href="/akvarko/zaciname"><?= t('Osvědčené kombinace a rady pro začátečníky →', 'Proven combinations and tips for beginners →') ?></a></p>
     </div>
 
     <div class="card pg-best">
@@ -69,6 +77,8 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
 
   <div class="pg-right">
     <div class="card pg-verdict lvl-0" id="pg-verdict" role="status" aria-live="polite"></div>
+
+    <div class="pg-askai" id="pg-askai" hidden></div>
 
     <div class="card" id="pg-issues-card" hidden>
       <div id="pg-issues"></div>
@@ -108,11 +118,12 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
 
 <script type="application/json" id="pg-data"><?= json_encode([
     'lang' => akv_lang(),
+    'combos' => $combos,
     'species' => array_map(fn($s) => [
         'id' => $s['id'], 'name' => akv_species_name($s), 'latin' => $s['latin'], 'group' => akv_group_name((string)($s['group'] ?? '')),
         'img' => akv_species_img($s),
         'q' => mb_strtolower(implode(' ', array_filter([(string)($s['cz'] ?? ''), (string)($s['en'] ?? ''), (string)$s['latin'], implode(' ', (array)($s['aka'] ?? [])), akv_group_name((string)($s['group'] ?? ''))])), 'UTF-8'),
-        'kind' => $s['kind'] ?? 'fish', 'tMin' => $s['tMin'], 'tMax' => $s['tMax'], 'phMin' => $s['phMin'], 'phMax' => $s['phMax'],
+        'kind' => $s['kind'] ?? 'fish', 'water' => $s['water'] ?? 'fresh', 'tMin' => $s['tMin'], 'tMax' => $s['tMax'], 'phMin' => $s['phMin'], 'phMax' => $s['phMax'],
         'size' => $s['size'] ?? 5, 'vol' => $s['vol'] ?? 50, 'temper' => $s['temper'] ?? 'P', 'school' => $s['school'] ?? 0,
         'nip' => !empty($s['nip']), 'longFins' => !empty($s['longFins']), 'pred' => $s['pred'] ?? 0,
         'shrimp' => $s['shrimp'] ?? 0, 'snails' => !empty($s['snails']), 'males' => !empty($s['males']),

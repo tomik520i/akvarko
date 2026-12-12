@@ -1,6 +1,7 @@
 /* Pravidla kompatibility – 1:1 port z appky (android/.../compat/Compatibility.kt). Čistá logika, bez DOMu.
- * window.AkvCompat = { pair(a, b, lang), checkTank(volumeL, targetTemp, stock, lang), suggestions(...) }
- *  - druh: { id, name, kind, tMin, tMax, phMin, phMax, size, vol, temper, school, nip, longFins, pred, shrimp, snails, males }
+ * window.AkvCompat = { pair(a, b, lang), checkTank(volumeL, targetTemp, stock, lang, waterType), suggestions(..., lang, waterType) }
+ *  - waterType: 'TROPICAL' | 'COLD' | 'MARINE' | null (null = podle osádky)
+ *  - druh: { id, name, kind, water ('fresh' | 'brackish' | 'marine', chybí = fresh), tMin, tMax, phMin, phMax, size, vol, temper, school, nip, longFins, pred, shrimp, snails, males }
  *  - stock: [{ species, count }]
  *  - úroveň: 0 = hodí se, 1 = opatrně, 2 = nehodí se (v Kotlinu Level.OK / WARN / BAD)
  * Pravidla jsou orientační – skutečné chování ryb se může lišit. */
@@ -15,10 +16,13 @@
   const isShrimp = s => s.kind === 'shrimp';
   const isSnail = s => s.kind === 'snail';
   const isAmphibian = s => s.kind === 'amphibian';
+  const isMarine = s => s.water === 'marine';
+  const isBrackish = s => s.water === 'brackish';
+  const isFresh = s => !isMarine(s) && !isBrackish(s);
   const maxBy = (arr, f) => arr.reduce((m, x) => (f(x) > f(m) ? x : m), arr[0]); // první největší jako v Kotlinu
   const minBy = (arr, f) => arr.reduce((m, x) => (f(x) < f(m) ? x : m), arr[0]);
 
-  function checkTank(volumeL, targetTemp, stock, lang) {
+  function checkTank(volumeL, targetTemp, stock, lang, waterType) {
     const en = (lang || defLang()) === 'en';
     const tr = (cs, eng) => (en ? eng : cs);
     const n = d => fmt(d, en);
@@ -28,6 +32,34 @@
     const issues = [];
     const add = (level, title, detail, ids) => issues.push({ level, title, detail, speciesIds: new Set(ids) });
     const all = items.map(i => i.species);
+
+    // --- typ vody (sladká / brakická / mořská)
+    const wt = waterType ? String(waterType).toUpperCase() : null;
+    if (wt === 'MARINE') {
+      for (const s of all.filter(isFresh)) {
+        add(2, tr(`${s.name} je sladkovodní – do mořského akvária nepatří`, `${s.name} is a freshwater species – it doesn't belong in a marine tank`),
+          tr('Ve slané vodě by sladkovodní druh dlouho nepřežil.', 'A freshwater species would not survive long in salt water.'), [s.id]);
+      }
+    } else if (wt) {
+      for (const s of all.filter(isMarine)) {
+        add(2, tr(`${s.name} je mořský druh – potřebuje slanou vodu`, `${s.name} is a marine species – it needs saltwater`),
+          tr('Ve sladké vodě mořský druh nepřežije.', 'A marine species cannot survive in fresh water.'), [s.id]);
+      }
+    } else {
+      const fresh = all.filter(isFresh), marine = all.filter(isMarine);
+      if (fresh.length && marine.length) {
+        add(2, tr('Sladkovodní a mořské druhy nemůžou žít spolu', "Freshwater and marine species can't live together"),
+          tr('Sladkovodní druhy potřebují sladkou vodu, mořské slanou – každé patří do jiného akvária.', 'Freshwater species need fresh water and marine species need salt water – each belongs in its own tank.'),
+          fresh.concat(marine).map(s => s.id));
+      }
+    }
+    if (wt) {
+      for (const s of all.filter(isBrackish)) {
+        add(1, tr(`${s.name} má nejraději brakickou vodu (trochu soli)`, `${s.name} prefers brackish water (a little salt)`),
+          tr('Brakický druh se ve sladké ani plně mořské vodě nebude cítit nejlépe – potřebuje vodu s trochou soli.', 'A brackish species is not at its best in fresh or full-strength sea water – it needs water with a little salt.'),
+          [s.id]);
+      }
+    }
 
     // --- teplota
     const tLo = Math.max(...all.map(s => s.tMin));
@@ -178,6 +210,9 @@
     const lo = Math.max(a.tMin, b.tMin), hi = Math.min(a.tMax, b.tMax);
     if (lo > hi) out.push([2, tr(`Nesedí teplota (${n(a.tMin)}–${n(a.tMax)} vs. ${n(b.tMin)}–${n(b.tMax)} °C)`, `Temperature mismatch (${n(a.tMin)}–${n(a.tMax)} vs. ${n(b.tMin)}–${n(b.tMax)} °C)`)]);
     else if (hi - lo < 1) out.push([1, tr(`Úzké společné teploty: ${n(lo)}–${n(hi)} °C`, `Narrow shared temperature: ${n(lo)}–${n(hi)} °C`)]);
+    for (const [f, m] of [[a, b], [b, a]]) {
+      if (isFresh(f) && isMarine(m)) out.push([2, tr(`${f.name} je sladkovodní, ${m.name} mořský`, `${f.name} is freshwater, ${m.name} is marine`)]);
+    }
     const pLo = Math.max(a.phMin, b.phMin), pHi = Math.min(a.phMax, b.phMax);
     if (pLo > pHi) out.push([pLo - pHi > 0.5 ? 2 : 1, tr('Nesedí pH', 'pH mismatch')]);
     for (const [p, prey] of [[a, b], [b, a]]) {
@@ -200,22 +235,27 @@
   }
 
   /** Jak by se změnila osádka po přidání druhu: nové problémy (podle názvu) proti stávajícím, jako suggestions() v appce. */
-  function addImpact(volumeL, targetTemp, stock, candidate, count, lang) {
-    const base = new Set(checkTank(volumeL, targetTemp, stock, lang).issues.map(i => i.title));
+  function addImpact(volumeL, targetTemp, stock, candidate, count, lang, waterType) {
+    const base = new Set(checkTank(volumeL, targetTemp, stock, lang, waterType).issues.map(i => i.title));
     const next = stock.filter(i => i.species.id !== candidate.id).concat([{ species: candidate, count: Math.max(count, 1) }]);
-    const fresh = checkTank(volumeL, targetTemp, next, lang).issues.filter(i => !base.has(i.title));
+    const fresh = checkTank(volumeL, targetTemp, next, lang, waterType).issues.filter(i => !base.has(i.title));
     return { level: fresh.reduce((m, i) => Math.max(m, i.level), 0), issues: fresh };
   }
 
   /** Druhy, které jde přidat bez nového problému (1:1 s Compatibility.suggestions v appce; řazení: ryby, pak podle jména). */
-  function suggestions(volumeL, targetTemp, stock, candidates, limit, lang) {
+  function suggestions(volumeL, targetTemp, stock, candidates, limit, lang, waterType) {
     const lim = limit == null ? 20 : limit;
     const present = new Set(stock.map(i => i.species.id));
-    const baseTitles = new Set(checkTank(volumeL, targetTemp, stock, lang).issues.map(i => i.title));
+    // MARINE → jen mořské druhy, TROPICAL / COLD → jen sladkovodní (+ brakické); null = podle osádky
+    const wtIn = waterType ? String(waterType).toUpperCase() : null;
+    const marine = (wtIn || (stock.some(i => i.count > 0 && isMarine(i.species)) ? 'MARINE' : 'TROPICAL')) === 'MARINE';
+    const wt = marine ? 'MARINE' : (wtIn || 'TROPICAL');
+    const baseTitles = new Set(checkTank(volumeL, targetTemp, stock, lang, wt).issues.map(i => i.title));
     const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0); // jako String.compareTo v Kotlinu
     return candidates
       .filter(c => !present.has(c.id))
-      .filter(c => checkTank(volumeL, targetTemp, stock.concat([{ species: c, count: Math.max(c.school || 0, 1) }]), lang).issues.every(i => baseTitles.has(i.title)))
+      .filter(c => isMarine(c) === marine)
+      .filter(c => checkTank(volumeL, targetTemp, stock.concat([{ species: c, count: Math.max(c.school || 0, 1) }]), lang, wt).issues.every(i => baseTitles.has(i.title)))
       .sort((a, b) => (isFish(a) ? 0 : 1) - (isFish(b) ? 0 : 1) || cmp(a.name, b.name))
       .slice(0, lim);
   }

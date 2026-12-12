@@ -277,7 +277,7 @@ function akv_sync_aquariums(PDO $db, int $uid, array $aquariums): int
             }
             $name = akv_clean_text((string)($a['name'] ?? ''), 60) ?: '?';
             $vol = max(1, min(10000, (int)($a['volume_l'] ?? 0)));
-            $water = ($a['water_type'] ?? '') === 'COLD' ? 'COLD' : 'TROPICAL';
+            $water = in_array($a['water_type'] ?? '', ['COLD', 'MARINE'], true) ? $a['water_type'] : 'TROPICAL';
             $temp = isset($a['target_temp']) && is_numeric($a['target_temp']) ? max(0, min(40, (float)$a['target_temp'])) : null;
             $level = in_array($a['level'] ?? null, ['OK', 'WARN', 'BAD'], true) ? $a['level'] : null;
             $streak = max(0, min(3650, (int)($a['streak_days'] ?? 0)));

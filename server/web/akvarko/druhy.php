@@ -74,7 +74,7 @@ foreach ($species as $s) {
 }
 $en = akv_lang() === 'en';
 $communityCount = count(array_filter($species, fn($s) => !empty($s['community'])));
-akv_page_start(t('Databáze ryb', 'Species database'), 'druhy', false, ['druhy.js']);
+akv_page_start(t('Databáze ryb', 'Species database'), 'druhy', false, ['askai.js', 'druhy.js']);
 ?>
 <style>
 .sp .ph { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 4 / 3; border-radius: 20px; background: #ffffff14; color: var(--muted); font-size: 46px; }
@@ -104,6 +104,11 @@ akv_page_start(t('Databáze ryb', 'Species database'), 'druhy', false, ['druhy.j
 <div class="search">
   <input type="search" id="q" placeholder="<?= h(t('Hledat: neonka, gupka, Betta, axolotl…', 'Search: neon, guppy, Betta, axolotl…')) ?>" autocomplete="off" aria-label="<?= h(t('Hledat druh', 'Search species')) ?>">
 </div>
+<div class="tabs-row small sp-water" role="group" aria-label="<?= h(t('Typ vody', 'Water type')) ?>">
+  <button type="button" class="chip on" data-wf="all" aria-pressed="true"><?= t('Vše', 'All') ?></button>
+  <button type="button" class="chip" data-wf="fresh" aria-pressed="false"><?= fa('droplet') ?> <?= t('Sladkovodní', 'Freshwater') ?></button>
+  <button type="button" class="chip" data-wf="marine" aria-pressed="false"><?= fa('water') ?> <?= t('Mořské', 'Marine') ?></button>
+</div>
 <p id="empty" class="muted" hidden><?= t(
     'Nic nenalezeno. Zkus jiný název – český, latinský nebo lidový.',
     'Nothing found. Try another name – English, Czech or Latin.'
@@ -114,7 +119,7 @@ akv_page_start(t('Databáze ryb', 'Species database'), 'druhy', false, ['druhy.j
   <h2 class="group-title" data-group><?= h(akv_group_name($g)) ?></h2>
   <?php foreach ($list as $s):
       $q = akv_fold($s['cz'] . ' ' . ($s['en'] ?? '') . ' ' . $s['latin'] . ' ' . implode(' ', $s['aka'] ?? []) . ' ' . $s['group'] . ' ' . akv_group_name($s['group'])); ?>
-    <button class="card sp" type="button" data-id="<?= h($s['id']) ?>" data-q="<?= h($q) ?>">
+    <button class="card sp" type="button" data-id="<?= h($s['id']) ?>" data-water="<?= ($s['water'] ?? 'fresh') === 'marine' ? 'marine' : 'fresh' ?>" data-q="<?= h($q) ?>">
       <?php if (!empty($s['community'])): ?>
         <span class="ph"><?= fa('fish') ?></span>
       <?php else: ?>
@@ -123,6 +128,7 @@ akv_page_start(t('Databáze ryb', 'Species database'), 'druhy', false, ['druhy.j
       <span class="t">
         <b><?= h(akv_species_name($s)) ?></b>
         <i><?= h($s['latin']) ?></i>
+        <?php if (($s['water'] ?? 'fresh') === 'marine'): ?><span class="badge-c badge-sea"><?= fa('water') ?> <?= t('mořský', 'marine') ?></span><?php endif; ?>
         <?php if (!empty($s['community'])): ?>
           <span class="badge-c"><?= fa('users') ?> <?= ($s['status'] ?? '') === 'approved' ? t('Komunitní · schváleno', 'Community · approved') : t('Komunitní', 'Community') ?></span>
           <span class="rating-line"><?= akv_stars($s['rating'] ?? null) ?> <?= ($s['ratings'] ?? 0) > 0 ? akv_num((float)$s['rating']) . ' (' . (int)$s['ratings'] . ')' : t('zatím bez hodnocení', 'not rated yet') ?></span>
@@ -158,6 +164,7 @@ akv_page_start(t('Databáze ryb', 'Species database'), 'druhy', false, ['druhy.j
       <p class="muted" style="font-size:13px"><?= t('Věrohodnost údajů hodnotí komunita v appce.', 'The credibility of the data is rated by the community in the app.') ?></p>
     </div>
     <p><a id="sheet-map" class="btn small secondary" href="/akvarko/mapa"><?= fa('diagram-project') ?> <?= t('Se kým se snáší – mapa', 'Who it gets along with – map') ?></a></p>
+    <p><button type="button" class="btn small secondary" id="sheet-ai"><?= fa('wand-magic-sparkles') ?> <?= t('Zeptat se AI', 'Ask an AI') ?></button></p>
     <p class="credit" id="sheet-credit"></p>
     <div class="notes">
       <h3><?= fa('comments') ?> <?= t('Poznámky chovatelů', 'Keepers’ notes') ?></h3>

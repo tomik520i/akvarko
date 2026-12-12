@@ -15,15 +15,25 @@
   const empty = document.getElementById('empty');
   const cards = [...list.querySelectorAll('.sp')];
   const titles = [...list.querySelectorAll('[data-group]')];
+  let wf = 'all';
+  for (const b of document.querySelectorAll('[data-wf]')) b.addEventListener('click', () => {
+    wf = b.dataset.wf;
+    for (const o of document.querySelectorAll('[data-wf]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', String(o === b)); }
+    filter();
+  });
   function filter() {
     const words = fold(q.value.trim()).split(/\s+/).filter(Boolean);
     let shown = 0;
     for (const c of cards) {
-      const ok = words.every(w => c.dataset.q.includes(w));
+      const ok = (wf === 'all' || c.dataset.water === wf) && words.every(w => c.dataset.q.includes(w));
       c.hidden = !ok; if (ok) shown++;
     }
-    // nadpisy skupin jen když se nehledá
-    for (const t of titles) t.hidden = words.length > 0;
+    // nadpisy skupin jen když se nehledá; při filtru typu vody jen skupiny s viditelnou kartou
+    for (const t of titles) {
+      let n = t.nextElementSibling, any = false;
+      while (n && !n.hasAttribute('data-group')) { if (!n.hidden) { any = true; break; } n = n.nextElementSibling; }
+      t.hidden = words.length > 0 || !any;
+    }
     empty.hidden = shown > 0;
   }
   q.addEventListener('input', filter);
@@ -128,6 +138,7 @@
       l.textContent = c.license;
       cr.append(`${T('Foto', 'Photo')}: ${c.author} · `, l, ' · ', a);
     }
+    const ai = $('sheet-ai'); if (ai) { ai.hidden = !window.AkvAskAi; ai.onclick = () => window.AkvAskAi.open({ intent: 'species_check', lang: data.lang, data: { species: s } }); }
     const ns = $('note-species'); if (ns) ns.value = s.id;
     loadNotes(s.id);
     if (!sheet.open) sheet.showModal();

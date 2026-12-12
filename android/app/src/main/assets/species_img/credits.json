@@ -397,5 +397,75 @@
   "license": "CC BY-SA 3.0",
   "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
   "author": "LoKiLeCh"
+ },
+ "amphiprion-ocellaris": {
+  "file": "Common_clownfish.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Common_clownfish.jpg",
+  "license": "Public domain",
+  "licenseUrl": "",
+  "author": "Janderk"
+ },
+ "chrysiptera-parasema": {
+  "file": "Chrysiptera_parasema.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Chrysiptera_parasema.JPG",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "author": "Brian Ong"
+ },
+ "gramma-loreto": {
+  "file": "Gramma_loreto_01.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Gramma_loreto_01.jpg",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "author": "H. Zell"
+ },
+ "pterapogon-kauderni": {
+  "file": "Banggai-Kardinalbarsch_Pterapogon_kauderni.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Banggai-Kardinalbarsch_Pterapogon_kauderni.jpg",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "author": "Holger Krisp"
+ },
+ "nemateleotris-magnifica": {
+  "file": "Fire_Dartfish_-_Nemateleotris_magnifica.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Fire_Dartfish_-_Nemateleotris_magnifica.jpg",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "author": "Francois Libert"
+ },
+ "zebrasoma-flavescens": {
+  "file": "Zebrasoma_flavescens_Luc_Viatour.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Zebrasoma_flavescens_Luc_Viatour.jpg",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "author": "Luc Viatour"
+ },
+ "paracanthurus-hepatus": {
+  "file": "Paracanthurus_hepatus_244215093.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Paracanthurus_hepatus_244215093.jpg",
+  "license": "CC0",
+  "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "author": "Jean-Paul Boerekamps"
+ },
+ "synchiropus-splendidus": {
+  "file": "Synchiropus_splendidus_2_Luc_Viatour.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Synchiropus_splendidus_2_Luc_Viatour.jpg",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "author": "Luc Viatour"
+ },
+ "lysmata-amboinensis": {
+  "file": "Lysmata_amboinensis_Shrimp.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Lysmata_amboinensis_Shrimp.jpg",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "author": "Lonnie Huffman"
+ },
+ "trochus-sp": {
+  "file": "Tectus_niloticus_01.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Tectus_niloticus_01.JPG",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+  "author": "H. Zell"
  }
 }

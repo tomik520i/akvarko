@@ -26,7 +26,10 @@
 - **Rodinný režim** – sdílej akvárium s domácností pozvánkou s jednorázovým kódem (platí 7 dní, až 10 lidí); všichni vidí stejné ryby a časy krmení, a když kdokoli nakrmí, ostatním zmizí připomínka a dostanou oznámení. Vyžaduje ověřený e-mail.
 - **Kompatibilita** – teplota, pH, dravci a kořist, okusovači ploutví, hejna, objem a zatížení akvária. Upozorní ještě před přidáním ryby.
 - **Zkušební akvárko** – poskládej si akvárko nanečisto: verdikt se mění hned, *Nejlepší shody* nabídnou druhy, které se hodí, a jedním klepnutím z něj uděláš skutečné akvárium. Je i na webu na `/akvarko/playground`.
-- **Databáze 57 druhů s fotkami** – parametry, péče, na co si dát pozor. Fotky z Wikimedia Commons pod svobodnými licencemi.
+- **Sladkovodní i mořská** – tři typy vody (teplá sladká, studená sladká, mořská); pravidla hlídají, aby se sladkovodní a mořské druhy nepotkaly.
+- **Průvodce Začínáme** – srovnání typů akvárií, 12 praktických tipů a osvědčené kombinace pro začátečníky, které otevřeš ve zkušebním akvárku (appka i `/akvarko/zaciname`).
+- **Zeptat se AI** – připravený strukturovaný dotaz k akváriu, upozornění, druhu nebo tématu z průvodce; jedním klepnutím ho zkopíruješ a vložíš do libovolné AI. Akvárko samo žádnou AI nepoužívá a nic neodesílá.
+- **Databáze 67 druhů s fotkami** (z toho 10 mořských) – parametry, péče, na co si dát pozor. Fotky z Wikimedia Commons pod svobodnými licencemi.
 - **Komunitní mapa** (v appce i na webu, bez internetu aspoň podle pravidel) – anonymní součty od ostatních chovatelů: kolik lidí má podobnou osádku, co k ní přidávají, které druhy jsou klidné nebo agresivní a které dvojice se osvědčily nebo ne. Dobrovolné, bez jmen, počty pod 3 lidi se nikdy neukazují.
 - **Volitelný e-mail a heslo** – k anonymnímu účtu přidáš e-mail a heslo (potvrzení e-mailem, obnova hesla kdykoli) a přihlásíš se na jiném telefonu i na webu; na webu se dá i rovnou zaregistrovat.
 - **Komunita jen pro ověřené účty** – sdílení do mapy, hodnocení, nápady i knihovna ryb vyžadují potvrzený e-mail; čtení zůstává veřejné.

@@ -5,6 +5,7 @@ import cz.opicebot.akvarko.i18n.tr
 import cz.opicebot.akvarko.ui.IconLine
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Warning
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -78,7 +80,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onPlay: () -> Unit = {}) {
+fun SettingsScreen(onPlay: () -> Unit = {}, onGuide: () -> Unit = {}) {
     val context = LocalContext.current
     val store = AppGraph.settings
     val s by store.flow.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -92,6 +94,18 @@ fun SettingsScreen(onPlay: () -> Unit = {}) {
             PermissionsSection()
 
             LanguageSection(s)
+
+            SectionTitle(tr("O akváriích", "About aquariums"))
+            GlassCard(Modifier.fillMaxWidth(), onClick = onGuide, style = GlassStyle.Light) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Průvodce pro začátečníky", "Beginner's guide"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Typy vody, tipy do začátku a osvědčené kombinace ryb.", "Water types, starter tips and proven fish combinations."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
 
             SectionTitle(tr("Připomínky krmení", "Feeding reminders"))
             SettingCard {

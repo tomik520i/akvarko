@@ -28,7 +28,10 @@
 - **Family mode** – share an aquarium with your household via a one-time invite code (valid 7 days, up to 10 people); everyone sees the same fish and feeding times, and when anyone feeds them, the others’ reminder disappears and they get a notification. Needs a verified e-mail.
 - **Compatibility** – temperature, pH, predators and prey, fin nippers, schools, tank size and load. Warns you before you add a fish.
 - **Playground** – assemble a test tank without saving anything: the verdict updates live, *Best matches* suggests species that fit, and one tap turns it into a real aquarium. Also on the web at `/akvarko/playground`.
-- **57 species with photos** – parameters, care, what to watch out for. Photos from Wikimedia Commons under free licences.
+- **Freshwater and marine** – three water types (warm freshwater, cold freshwater, marine); the rules keep freshwater and marine species apart.
+- **Getting started guide** – tank types compared, 12 practical beginner tips and proven beginner combinations you can open in the playground (app and `/akvarko/zaciname`).
+- **Ask an AI** – a ready-made, structured question about your tank, a warning, a species or a guide topic; copy it in one tap and paste it into any AI chat. Aquarko itself uses no AI and sends nothing.
+- **67 species with photos** (incl. 10 marine) – parameters, care, what to watch out for. Photos from Wikimedia Commons under free licences.
 - **Community map** (in the app and on the web, works offline from the rules) – anonymous totals from other keepers: how many people keep a similar mix, what they add, which species are calm or aggressive and which pairs worked well or badly. Opt-in, no names, counts below 3 people are never shown.
 - **Optional e-mail and password** – add an e-mail and password to your anonymous account (confirm by e-mail, reset the password any time) to sign in on another phone or on the website; you can also register directly on the web.
 - **Community only for verified accounts** – map sharing, ratings, ideas and the fish library need a confirmed e-mail; reading stays public.

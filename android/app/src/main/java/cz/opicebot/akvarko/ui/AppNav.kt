@@ -1,6 +1,8 @@
 package cz.opicebot.akvarko.ui
 
 import cz.opicebot.akvarko.ui.play.PlayModeScreen
+import cz.opicebot.akvarko.compat.Compatibility
+import cz.opicebot.akvarko.ui.guide.GuideScreen
 import cz.opicebot.akvarko.ui.playground.PlaygroundScreen
 import cz.opicebot.akvarko.ui.playground.PlaygroundState
 import cz.opicebot.akvarko.i18n.tr
@@ -275,7 +277,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
         ) {
             NavHost(nav, startDestination = "aquariums", modifier = Modifier.fillMaxSize()) {
                 composable("aquariums") {
-                    AquariumListScreen(onOpen = { nav.navigate("aquarium/$it") }, onPlayground = { nav.navigate("playground") })
+                    AquariumListScreen(onOpen = { nav.navigate("aquarium/$it") }, onPlayground = { nav.navigate("playground") }, onGuide = { nav.navigate("guide") })
                 }
                 composable("aquarium/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
                     val id = e.arguments?.getLong("id") ?: 0
@@ -284,6 +286,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                         onBack = { nav.popBackStack() },
                         onAddFish = { nav.navigate("aquarium/$id/add") },
                         onOpenSpecies = { nav.navigate("species/$it") },
+                        onOpenGuide = { nav.navigate("guide") },
                     )
                 }
                 composable("aquarium/{id}/add", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
@@ -359,7 +362,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                     )
                 }
                 composable("settings") {
-                    SettingsScreen(onPlay = { nav.navigate("play") })
+                    SettingsScreen(onPlay = { nav.navigate("play") }, onGuide = { nav.navigate("guide") })
                 }
                 composable(
                     "playground?sid={sid}",
@@ -367,8 +370,24 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                 ) { e ->
                     PlaygroundScreen(
                         onBack = { nav.popBackStack() },
+                        onGuide = { nav.navigate("guide") },
                         onCreated = { id -> nav.navigate("aquarium/$id") { popUpTo("playground?sid={sid}") { inclusive = true } } },
                         initialSpeciesId = e.arguments?.getString("sid"),
+                    )
+                }
+                composable("guide") {
+                    GuideScreen(
+                        onBack = { nav.popBackStack() },
+                        onTryCombo = { c ->
+                            PlaygroundState.clear()
+                            PlaygroundState.volume = c.volume.toString()
+                            PlaygroundState.water = c.water
+                            PlaygroundState.temp = Compatibility.fmt(c.temp)
+                            c.stock.forEach { (id, n) -> PlaygroundState.setCount(id, n) }
+                            PlaygroundState.touched = true
+                            nav.navigate("playground")
+                        },
+                        onOpenSpecies = { nav.navigate("species/$it") },
                     )
                 }
                 composable("play") {

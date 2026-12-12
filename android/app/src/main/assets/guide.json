@@ -1,0 +1,818 @@
+{
+ "types": [
+  {
+   "id": "TROPICAL",
+   "title": {
+    "cs": "Teplá sladká voda",
+    "en": "Warm freshwater"
+   },
+   "sub": {
+    "cs": "s topítkem · 22–28 °C · nejvíc druhů",
+    "en": "heated · 22–28 °C · most species"
+   },
+   "icon": "sun|WbSunny",
+   "difficulty": 1,
+   "temp": "22–28 °C",
+   "setupCost": {
+    "cs": "Nízká až střední: akvárium 60–100 l s filtrem, topítkem a světlem vyjde zhruba na 4 000–8 000 Kč.",
+    "en": "Low to medium: a 60–100 l tank with filter, heater and light costs roughly 150–350 EUR."
+   },
+   "upkeep": {
+    "cs": "Zhruba 15–30 minut týdně: výměna čtvrtiny vody, kontrola filtru, krmení.",
+    "en": "About 15–30 minutes a week: change a quarter of the water, check the filter, feed."
+   },
+   "equipment": [
+    {
+     "cs": "Akvárium (nejlépe 54 l a víc, větší voda líp odpouští chyby)",
+     "en": "Tank (ideally 54 l or more – bigger water forgives mistakes)"
+    },
+    {
+     "cs": "Vnitřní nebo malý vnější filtr",
+     "en": "Internal or small external filter"
+    },
+    {
+     "cs": "Topítko s termostatem a samostatný teploměr",
+     "en": "Heater with a thermostat and a separate thermometer"
+    },
+    {
+     "cs": "LED osvětlení s časovačem (8–10 hodin denně)",
+     "en": "LED lighting with a timer (8–10 hours a day)"
+    },
+    {
+     "cs": "Substrát, kořeny/kameny a živé rostliny",
+     "en": "Substrate, wood/rocks and live plants"
+    },
+    {
+     "cs": "Přípravek na úpravu kohoutkové vody a sada testů",
+     "en": "Tap water conditioner and a test kit"
+    }
+   ],
+   "pros": [
+    {
+     "cs": "Největší výběr ryb, krevetek a rostlin",
+     "en": "The widest choice of fish, shrimp and plants"
+    },
+    {
+     "cs": "Hodně druhů je odolných a v obchodech snadno k sehnání",
+     "en": "Many species are hardy and easy to buy"
+    },
+    {
+     "cs": "Nejvíc návodů, zkušeností a rad od ostatních chovatelů",
+     "en": "The most guides, experience and advice from other keepers"
+    },
+    {
+     "cs": "Voda z kohoutku většinou stačí (s dechlorátorem)",
+     "en": "Tap water is usually enough (with a dechlorinator)"
+    }
+   ],
+   "cons": [
+    {
+     "cs": "Topítko spotřebovává elektřinu a může selhat – hlídej teploměr",
+     "en": "The heater uses electricity and can fail – watch the thermometer"
+    },
+    {
+     "cs": "Záběh trvá 4–6 týdnů, bez něj ryby trpí",
+     "en": "Cycling takes 4–6 weeks, and without it fish suffer"
+    },
+    {
+     "cs": "Při přerybnění nebo překrmování rychle roste dusík a řasy",
+     "en": "Overstocking or overfeeding quickly raises nitrogen and algae"
+    }
+   ],
+   "examples": [
+    "paracheirodon-innesi",
+    "poecilia-reticulata",
+    "corydoras-panda",
+    "betta-splendens",
+    "neocaridina-davidi",
+    "trichogaster-lalius"
+   ]
+  },
+  {
+   "id": "COLD",
+   "title": {
+    "cs": "Studená sladká voda",
+    "en": "Cold freshwater"
+   },
+   "sub": {
+    "cs": "bez topítka · pokojová teplota 16–22 °C",
+    "en": "unheated · room temperature 16–22 °C"
+   },
+   "icon": "snowflake|AcUnit",
+   "difficulty": 1,
+   "temp": "16–22 °C",
+   "setupCost": {
+    "cs": "Nízká: nic nehřeješ, takže ušetříš topítko i část elektřiny – zhruba 3 000–6 000 Kč.",
+    "en": "Low: nothing to heat, so you save the heater and some electricity – roughly 120–250 EUR."
+   },
+   "upkeep": {
+    "cs": "Podobně jako teplé akvárium, 15–30 minut týdně. V létě hlídej přehřátí nad 24–25 °C.",
+    "en": "Similar to a warm tank, 15–30 minutes a week. In summer watch for overheating above 24–25 °C."
+   },
+   "equipment": [
+    {
+     "cs": "Akvárium (zlaté rybky potřebují hodně velké)",
+     "en": "Tank (goldfish need a really big one)"
+    },
+    {
+     "cs": "Silnější filtr – studenovodní ryby často hodně hnojí",
+     "en": "A stronger filter – cold-water fish often produce a lot of waste"
+    },
+    {
+     "cs": "Teploměr (topítko není potřeba)",
+     "en": "Thermometer (no heater needed)"
+    },
+    {
+     "cs": "LED osvětlení s časovačem a pevné rostliny (anubias, javánský mech)",
+     "en": "LED lighting with a timer and tough plants (anubias, Java moss)"
+    },
+    {
+     "cs": "Přípravek na úpravu kohoutkové vody a sada testů",
+     "en": "Tap water conditioner and a test kit"
+    }
+   ],
+   "pros": [
+    {
+     "cs": "Žádné topítko, nižší účty i méně věcí, které se mohou porouchat",
+     "en": "No heater: lower bills and fewer things that can break"
+    },
+    {
+     "cs": "Skvělé do bytu bez vytápění nebo do chladnější místnosti",
+     "en": "Great for an unheated room or a cooler spot"
+    },
+    {
+     "cs": "Odolné druhy (kardinálky, dania, pancéřníčci, axolotl)",
+     "en": "Hardy species (white cloud minnows, danios, corydoras, axolotl)"
+    }
+   ],
+   "cons": [
+    {
+     "cs": "Menší výběr druhů než v teplé vodě",
+     "en": "A smaller choice of species than in warm water"
+    },
+    {
+     "cs": "Teplota kolísá s ročním obdobím – v horkém létě je potřeba ventilátor",
+     "en": "Temperature follows the seasons – a fan may be needed in hot summers"
+    },
+    {
+     "cs": "Zlaté rybky a podobné druhy jsou velké a znečišťují vodu, takže chtějí víc místa, než se čeká",
+     "en": "Goldfish and similar fish are big and messy, so they need more room than you expect"
+    }
+   ],
+   "examples": [
+    "tanichthys-albonubes",
+    "danio-rerio",
+    "corydoras-paleatus",
+    "carassius-auratus",
+    "ambystoma-mexicanum",
+    "planorbella-duryi"
+   ]
+  },
+  {
+   "id": "MARINE",
+   "title": {
+    "cs": "Mořská voda",
+    "en": "Marine (saltwater)"
+   },
+   "sub": {
+    "cs": "slaná · 24–27 °C · pro pokročilé",
+    "en": "salt · 24–27 °C · for advanced keepers"
+   },
+   "icon": "water|Waves",
+   "difficulty": 3,
+   "temp": "24–27 °C",
+   "setupCost": {
+    "cs": "Vysoká: i malé nano akvárium s odpěňovačem, cirkulací, živými kameny a RO vodou vyjde obvykle na 15 000–40 000 Kč a víc.",
+    "en": "High: even a small nano tank with skimmer, circulation, live rock and RO water usually costs 600–1,600 EUR and up."
+   },
+   "upkeep": {
+    "cs": "Víc práce: denně krátká kontrola, týdně testy a výměna části vody, pravidelné doplňování odpařené vody.",
+    "en": "More work: a quick daily check, weekly tests and a partial water change, regular top-ups of evaporated water."
+   },
+   "equipment": [
+    {
+     "cs": "Akvárium (hodně druhů chce 100 l a víc, větší objem je stabilnější)",
+     "en": "Tank (many species want 100 l or more; a bigger volume is more stable)"
+    },
+    {
+     "cs": "Mořská sůl a refraktometr na měření slanosti (cca 1,024–1,026 SG)",
+     "en": "Marine salt and a refractometer to measure salinity (about 1.024–1.026 SG)"
+    },
+    {
+     "cs": "RO/DI voda z osmózy – obyčejná kohoutková voda se nehodí",
+     "en": "RO/DI water from a reverse osmosis unit – plain tap water is not suitable"
+    },
+    {
+     "cs": "Živé kameny a písek, které nesou užitečné bakterie",
+     "en": "Live rock and sand that carry beneficial bacteria"
+    },
+    {
+     "cs": "Odpěňovač (skimmer), cirkulační pumpy a topítko s termostatem",
+     "en": "Protein skimmer, circulation pumps and a heater with a thermostat"
+    },
+    {
+     "cs": "Automatické doplňování odpařené vody je velká pomoc",
+     "en": "An automatic top-off for evaporated water is a big help"
+    },
+    {
+     "cs": "Kvalitní testy (pH, KH, NO3, PO4) a trpělivost při záběhu",
+     "en": "Quality tests (pH, KH, NO3, PO4) and patience during cycling"
+    }
+   ],
+   "pros": [
+    {
+     "cs": "Barevné ryby a bezobratlí, které ve sladké vodě nenajdeš (klauni, kardinálky, krevety)",
+     "en": "Colourful fish and invertebrates you can not find in freshwater (clownfish, cardinalfish, shrimp)"
+    },
+    {
+     "cs": "Je to úžasný, pomalu rostoucí koníček",
+     "en": "It is an amazing, slow-growing hobby"
+    }
+   ],
+   "cons": [
+    {
+     "cs": "Nejdražší varianta – vybavení, sůl, RO voda i samotné ryby stojí víc",
+     "en": "The most expensive option – equipment, salt, RO water and the fish themselves cost more"
+    },
+    {
+     "cs": "Chyby se odpouštějí hůř: slanost, teplota a dusík musí být stabilní",
+     "en": "Mistakes are forgiven less: salinity, temperature and nitrogen must stay stable"
+    },
+    {
+     "cs": "Záběh trvá spíš 6–12 týdnů a první měsíce se chce hodně učit",
+     "en": "Cycling takes more like 6–12 weeks and the first months mean a lot of learning"
+    },
+    {
+     "cs": "Některé druhy jsou citlivé nebo se špatně krmí (mandarinka)",
+     "en": "Some species are delicate or hard to feed (mandarin dragonet)"
+    },
+    {
+     "cs": "Sladkovodní a mořské druhy nikdy nepatří do jedné nádrže",
+     "en": "Freshwater and marine species never belong in one tank"
+    }
+   ],
+   "examples": [
+    "amphiprion-ocellaris",
+    "chrysiptera-parasema",
+    "gramma-loreto",
+    "pterapogon-kauderni",
+    "nemateleotris-magnifica",
+    "lysmata-amboinensis"
+   ]
+  }
+ ],
+ "compare": [
+  {
+   "label": {
+    "cs": "Teplota",
+    "en": "Temperature"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "22–28 °C, drženo topítkem",
+     "en": "22–28 °C, held by a heater"
+    },
+    "COLD": {
+     "cs": "16–22 °C, pokojová teplota",
+     "en": "16–22 °C, room temperature"
+    },
+    "MARINE": {
+     "cs": "24–27 °C, drženo topítkem",
+     "en": "24–27 °C, held by a heater"
+    }
+   }
+  },
+  {
+   "label": {
+    "cs": "Topítko",
+    "en": "Heater"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "Ano, s termostatem",
+     "en": "Yes, with a thermostat"
+    },
+    "COLD": {
+     "cs": "Ne",
+     "en": "No"
+    },
+    "MARINE": {
+     "cs": "Ano, často dvě slabší pro jistotu",
+     "en": "Yes, often two weaker ones for safety"
+    }
+   }
+  },
+  {
+   "label": {
+    "cs": "Sůl a voda",
+    "en": "Salt and water"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "Bez soli, kohoutková voda s dechlorátorem",
+     "en": "No salt, tap water with a dechlorinator"
+    },
+    "COLD": {
+     "cs": "Bez soli, kohoutková voda s dechlorátorem",
+     "en": "No salt, tap water with a dechlorinator"
+    },
+    "MARINE": {
+     "cs": "Mořská sůl, refraktometr a RO voda z osmózy",
+     "en": "Marine salt, a refractometer and RO water"
+    }
+   }
+  },
+  {
+   "label": {
+    "cs": "Obtížnost",
+    "en": "Difficulty"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "Nejpříjemnější start, pokud počkáš na záběh",
+     "en": "The friendliest start, if you wait for cycling"
+    },
+    "COLD": {
+     "cs": "Podobně snadné, hlídej léto a velikost ryb",
+     "en": "Similarly easy, mind the summer and the fish size"
+    },
+    "MARINE": {
+     "cs": "Pro pokročilé: stabilní parametry a hodně trpělivosti",
+     "en": "For advanced keepers: stable parameters and lots of patience"
+    }
+   }
+  },
+  {
+   "label": {
+    "cs": "Cena vybavení",
+    "en": "Equipment cost"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "Nízká až střední (cca 4 000–8 000 Kč)",
+     "en": "Low to medium (about 150–350 EUR)"
+    },
+    "COLD": {
+     "cs": "Nízká (cca 3 000–6 000 Kč)",
+     "en": "Low (about 120–250 EUR)"
+    },
+    "MARINE": {
+     "cs": "Vysoká (15 000–40 000 Kč a víc)",
+     "en": "High (600–1,600 EUR and up)"
+    }
+   }
+  },
+  {
+   "label": {
+    "cs": "Údržba",
+    "en": "Maintenance"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "Týdně cca čtvrtina vody, 15–30 min",
+     "en": "About a quarter of the water weekly, 15–30 min"
+    },
+    "COLD": {
+     "cs": "Týdně cca čtvrtina vody, v létě hlídat teplotu",
+     "en": "About a quarter of the water weekly, watch the summer heat"
+    },
+    "MARINE": {
+     "cs": "Denní kontrola, týdenní testy a výměny, doplňování vody",
+     "en": "Daily check, weekly tests and changes, topping up water"
+    }
+   }
+  },
+  {
+   "label": {
+    "cs": "Odpustí chyby?",
+    "en": "Forgives mistakes?"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "Docela ano, hlavně ve větší nádrži",
+     "en": "Fairly, especially in a larger tank"
+    },
+    "COLD": {
+     "cs": "Docela ano, ale zlaté rybky hodně znečišťují",
+     "en": "Fairly, but goldfish pollute a lot"
+    },
+    "MARINE": {
+     "cs": "Málo – výkyvy slanosti a dusíku zabíjí rychle",
+     "en": "Barely – swings in salinity and nitrogen kill fast"
+    }
+   }
+  },
+  {
+   "label": {
+    "cs": "Typické druhy",
+    "en": "Typical species"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "Neonky, gupky, pancéřníčci, bojovnice, krevetky",
+     "en": "Neon tetras, guppies, corydoras, bettas, shrimp"
+    },
+    "COLD": {
+     "cs": "Kardinálky, danio, zlaté rybky, axolotl",
+     "en": "White cloud minnows, danios, goldfish, axolotl"
+    },
+    "MARINE": {
+     "cs": "Klauni, sapíni, kardinálky, bodloci, kreveta čistič",
+     "en": "Clownfish, damsels, cardinalfish, tangs, cleaner shrimp"
+    }
+   }
+  },
+  {
+   "label": {
+    "cs": "Pro koho",
+    "en": "Who it is for"
+   },
+   "values": {
+    "TROPICAL": {
+     "cs": "Pro úplné začátečníky a rodiny",
+     "en": "Complete beginners and families"
+    },
+    "COLD": {
+     "cs": "Pro ty, kdo nechtějí topit, nebo mají chladnější pokoj",
+     "en": "Those who do not want to heat, or have a cooler room"
+    },
+    "MARINE": {
+     "cs": "Pro ty, kdo už zvládli sladkou vodu a chtějí víc",
+     "en": "Those who have mastered freshwater and want more"
+    }
+   }
+  }
+ ],
+ "tips": [
+  {
+   "icon": "arrows-rotate|Autorenew",
+   "title": {
+    "cs": "Nejdřív záběh, pak ryby",
+    "en": "Cycle first, fish later"
+   },
+   "text": {
+    "cs": "Nové akvárium nejdřív 4–6 týdnů „zaběhni“: bakterie ve filtru musí naučit měnit jedovatý čpavek (NH3/NH4) přes dusitany (NO2) na méně škodlivé dusičnany (NO3). Bez záběhu ryby otráví vlastní odpad.",
+    "en": "Let a new tank cycle for 4–6 weeks first: bacteria in the filter must learn to turn toxic ammonia (NH3/NH4) into nitrite (NO2) and then into less harmful nitrate (NO3). Without cycling the fish poison themselves with their own waste."
+   }
+  },
+  {
+   "icon": "vial|Science",
+   "title": {
+    "cs": "Měř čpavek a dusitany",
+    "en": "Test ammonia and nitrite"
+   },
+   "text": {
+    "cs": "Při záběhu testuj každé 2–3 dny. Hotovo je, když čpavek i dusitany klesnou na 0 a naměříš dusičnany. U ryb má být NH3 a NO2 pořád 0, NO3 pod cca 40 mg/l.",
+    "en": "During cycling test every 2–3 days. It is done when ammonia and nitrite drop to 0 and nitrate shows up. With fish in, NH3 and NO2 should stay at 0 and NO3 under about 40 mg/l."
+   }
+  },
+  {
+   "icon": "droplet|WaterDrop",
+   "title": {
+    "cs": "Uprav vodu z kohoutku",
+    "en": "Treat tap water"
+   },
+   "text": {
+    "cs": "Do čerstvé vody vždy přidej dechlorátor (přípravek proti chlóru a chloraminu). Chlór pálí žábry a zabíjí užitečné bakterie. Nová voda má mít podobnou teplotu jako stará.",
+    "en": "Always add a dechlorinator (an anti-chlorine and chloramine product) to fresh water. Chlorine burns gills and kills useful bacteria. New water should be about the same temperature as the old."
+   }
+  },
+  {
+   "icon": "fish|SetMeal",
+   "title": {
+    "cs": "Nasazuj ryby postupně",
+    "en": "Add fish slowly"
+   },
+   "text": {
+    "cs": "První várka jen pár ryb, další přidej po 2–3 týdnech a zase si změř vodu. Filtr se musí množení bakterií přizpůsobit. Nikdy nekupuj celé akvárium najednou.",
+    "en": "Start with just a few fish, add more after 2–3 weeks and test again. The filter has to grow its bacteria to match. Never buy the whole stock at once."
+   }
+  },
+  {
+   "icon": "utensils|Restaurant",
+   "title": {
+    "cs": "Krm málo",
+    "en": "Feed little"
+   },
+   "text": {
+    "cs": "Jednou až dvakrát denně tolik, co ryby sní za 1–2 minuty. Zbytky na dně hnijí a zvedají čpavek. Jeden den v týdnu klidně nekrm, dospělým rybám to neublíží.",
+    "en": "Once or twice a day, only what the fish eat in 1–2 minutes. Leftovers on the bottom rot and raise ammonia. Skipping one day a week is fine and does adult fish no harm."
+   }
+  },
+  {
+   "icon": "water|Waves",
+   "title": {
+    "cs": "Pravidelně měň vodu",
+    "en": "Change water regularly"
+   },
+   "text": {
+    "cs": "Jednou týdně vyměň asi 20–30 % vody a odsaj nečistoty ze dna. Odstraníš dusičnany a doplníš minerály. Filtr nemyj pod kohoutkem, jen opláchni v odebrané akvarijní vodě.",
+    "en": "Once a week change about 20–30 % of the water and vacuum debris from the bottom. You remove nitrate and replenish minerals. Do not wash the filter under the tap, just rinse it in the removed tank water."
+   }
+  },
+  {
+   "icon": "temperature-half|Thermostat",
+   "title": {
+    "cs": "Topítko a teploměr",
+    "en": "Heater and thermometer"
+   },
+   "text": {
+    "cs": "U teplé vody dej topítko s termostatem a ještě samostatný teploměr, který ukazuje skutečnou teplotu. Topítko spouštěj až když je celé ve vodě. Hlídej 24–26 °C, rychlé výkyvy ryby stresují.",
+    "en": "In a warm tank use a heater with a thermostat plus a separate thermometer that shows the real temperature. Only switch the heater on when it is fully submerged. Aim for 24–26 °C; quick swings stress fish."
+   }
+  },
+  {
+   "icon": "shield-halved|Shield",
+   "title": {
+    "cs": "Karanténa pro nové ryby",
+    "en": "Quarantine new fish"
+   },
+   "text": {
+    "cs": "Nové ryby nejdřív 2–4 týdny v malé samostatné nádrži, ideálně s filtrem a topítkem. Neseš si tím domů méně nemocí a parazitů. U mořských ryb je karanténa ještě důležitější.",
+    "en": "Keep new fish for 2–4 weeks in a small separate tank, ideally with a filter and heater. You bring home fewer diseases and parasites. For marine fish quarantine matters even more."
+   }
+  },
+  {
+   "icon": "seedling|Eco",
+   "title": {
+    "cs": "Živé rostliny pomáhají",
+    "en": "Live plants help"
+   },
+   "text": {
+    "cs": "Nenáročné rostliny (anubias, javánská kapradina, vallisnerie, rotala) spotřebovávají dusičnany, brání řasám a poskytují úkryty. Dej je do nového akvária hned, ještě před rybami.",
+    "en": "Easy plants (anubias, Java fern, vallisneria, rotala) use up nitrate, fight algae and give hiding places. Plant them in a new tank right away, before the fish."
+   }
+  },
+  {
+   "icon": "sun|LightMode",
+   "title": {
+    "cs": "Světlo na časovač",
+    "en": "Lights on a timer"
+   },
+   "text": {
+    "cs": "Svítit stačí 8–10 hodin denně, nejlépe pořád ve stejný čas. Časovač stojí pár stovek a zabrání zeleným řasám. Akvárium nestav na okno s přímým sluncem.",
+    "en": "Lighting for 8–10 hours a day is enough, ideally always at the same time. A timer costs a few euros and keeps green algae away. Do not put the tank on a sunny windowsill."
+   }
+  },
+  {
+   "icon": "users|Groups",
+   "title": {
+    "cs": "Nepřeryb akvárium",
+    "en": "Do not overstock"
+   },
+   "text": {
+    "cs": "Hrubé pravidlo je cca 1 cm dospělé ryby na 1,5 l vody, ale hejnové ryby se berou po 6–10 kusech. Zkušební akvárko v Akvárku ti ukáže, kdy je nádrž plná. Raději o jednu rybu míň.",
+    "en": "A rough rule is about 1 cm of adult fish per 1.5 l of water, but schooling fish go in groups of 6–10. The playground shows you when a tank is full. Better one fish fewer."
+   }
+  },
+  {
+   "icon": "list-check|Checklist",
+   "title": {
+    "cs": "Vyber ryby podle nádrže",
+    "en": "Pick fish to fit the tank"
+   },
+   "text": {
+    "cs": "Nejdřív rozhodni o velikosti akvária a teplotě, teprve pak o rybách. Vybírej druhy, které se k sobě hodí (teplota, pH, povaha), a zjisti, jak velké vyrostou. Malá ryba v obchodě je často velká ryba za rok.",
+    "en": "Decide on tank size and temperature first, fish second. Choose species that suit each other (temperature, pH, temperament) and find out how big they grow. A small fish in the shop is often a big fish within a year."
+   }
+  }
+ ],
+ "combos": [
+  {
+   "id": "neon-community-60",
+   "title": {
+    "cs": "Neonky a pancéřníčci",
+    "en": "Neon tetras and corydoras"
+   },
+   "water": "TROPICAL",
+   "volume": 60,
+   "temp": 25,
+   "stock": [
+    [
+     "paracheirodon-innesi",
+     8
+    ],
+    [
+     "corydoras-panda",
+     6
+    ]
+   ],
+   "why": {
+    "cs": "Klidné hejno u hladiny a pancéřníčci po dně, obě skupiny snesou stejnou měkčí vodu. Ideální první akvárium s hodně rostlinami.",
+    "en": "A calm school up top and corydoras along the bottom, both happy in the same softer water. An ideal first tank with lots of plants."
+   },
+   "level": "beginner"
+  },
+  {
+   "id": "livebearers-112",
+   "title": {
+    "cs": "Živorodky pro začátečníky",
+    "en": "Livebearers for beginners"
+   },
+   "water": "TROPICAL",
+   "volume": 112,
+   "temp": 24,
+   "stock": [
+    [
+     "poecilia-reticulata",
+     6
+    ],
+    [
+     "xiphophorus-maculatus",
+     5
+    ],
+    [
+     "corydoras-aeneus",
+     6
+    ],
+    [
+     "ancistrus-sp",
+     1
+    ]
+   ],
+   "why": {
+    "cs": "Guppy a platy jsou odolné, barevné a rády se množí. Pancéřníčci uklízejí dno a krunýřovec spásá řasy. Nech aspoň 2–3 samice na každého samce.",
+    "en": "Guppies and platies are hardy, colourful and happy to breed. Corydoras tidy the bottom and the bristlenose grazes algae. Keep 2–3 females for each male."
+   },
+   "level": "beginner"
+  },
+  {
+   "id": "tetra-gourami-200",
+   "title": {
+    "cs": "Tetry, gurama a pancéřníčci",
+    "en": "Tetras, gourami and corydoras"
+   },
+   "water": "TROPICAL",
+   "volume": 200,
+   "temp": 26,
+   "stock": [
+    [
+     "hemigrammus-rhodostomus",
+     12
+    ],
+    [
+     "trichopodus-leerii",
+     2
+    ],
+    [
+     "corydoras-aeneus",
+     8
+    ],
+    [
+     "ancistrus-sp",
+     1
+    ]
+   ],
+   "why": {
+    "cs": "Velké akvárium je stabilnější a odpouští víc. Hejno tetry, klidné perlové gurama a pancéřníčci obsadí všechna patra akvária a nikdo se nepere.",
+    "en": "A large tank is more stable and more forgiving. A school of tetras, calm pearl gouramis and corydoras fill every layer of the tank without fights."
+   },
+   "level": "intermediate"
+  },
+  {
+   "id": "shrimp-nano-25",
+   "title": {
+    "cs": "Krevetkové nano",
+    "en": "Shrimp nano tank"
+   },
+   "water": "TROPICAL",
+   "volume": 25,
+   "temp": 25,
+   "stock": [
+    [
+     "neocaridina-davidi",
+     10
+    ],
+    [
+     "boraras-brigittae",
+     10
+    ]
+   ],
+   "why": {
+    "cs": "Cherry krevetky jsou nenáročné a přežijí i mezi komáří razborou. Hodně mechu a rostlin ochrání mláďata. Čekej, že se krevetky brzy namnoží.",
+    "en": "Cherry shrimp are undemanding and live fine with the tiny rasboras. Lots of moss and plants protect the babies. Expect the shrimp to multiply soon."
+   },
+   "level": "beginner"
+  },
+  {
+   "id": "cold-danio-100",
+   "title": {
+    "cs": "Studená voda: dania a pancéřníčci",
+    "en": "Cold water: danios and corydoras"
+   },
+   "water": "COLD",
+   "volume": 100,
+   "temp": 21,
+   "stock": [
+    [
+     "danio-rerio",
+     6
+    ],
+    [
+     "tanichthys-albonubes",
+     6
+    ],
+    [
+     "corydoras-paleatus",
+     6
+    ],
+    [
+     "planorbella-duryi",
+     2
+    ]
+   ],
+   "why": {
+    "cs": "Čilá hejna, která topení nepotřebují. Pancéřníček skvrnitý a okružáci uklízejí dno. V horkém létě hlídej, aby voda nepřesáhla 24 °C.",
+    "en": "Lively schools that need no heater. Peppered corydoras and ramshorn snails clean the bottom. In a hot summer make sure the water stays under 24 °C."
+   },
+   "level": "beginner"
+  },
+  {
+   "id": "cold-cloud-60",
+   "title": {
+    "cs": "Studená voda: kardinálky a pancéřníčci",
+    "en": "Cold water: white clouds and corydoras"
+   },
+   "water": "COLD",
+   "volume": 60,
+   "temp": 20,
+   "stock": [
+    [
+     "tanichthys-albonubes",
+     8
+    ],
+    [
+     "corydoras-paleatus",
+     6
+    ]
+   ],
+   "why": {
+    "cs": "Malé akvárium bez topítka. Kardinálky čínské jsou jedny z nejodolnějších ryb vůbec a s pancéřníčky se skvěle snášejí.",
+    "en": "A small tank without a heater. White cloud mountain minnows are among the hardiest fish there are and get on well with corydoras."
+   },
+   "level": "beginner"
+  },
+  {
+   "id": "marine-clown-120",
+   "title": {
+    "cs": "Mořské: klauni a kreveta čistič",
+    "en": "Marine: clownfish and cleaner shrimp"
+   },
+   "water": "MARINE",
+   "volume": 120,
+   "temp": 25,
+   "stock": [
+    [
+     "amphiprion-ocellaris",
+     2
+    ],
+    [
+     "lysmata-amboinensis",
+     1
+    ],
+    [
+     "trochus-sp",
+     3
+    ]
+   ],
+   "why": {
+    "cs": "Nejobvyklejší mořský začátek: dvojice klaunů očkatých, kreveta čistič a plži na řasy. Mořské je ale pro pokročilé – potřebuješ RO vodu, sůl, refraktometr a stabilní parametry.",
+    "en": "The classic marine start: a pair of ocellaris clownfish, a cleaner shrimp and algae snails. Marine is for advanced keepers though – you need RO water, salt, a refractometer and stable parameters."
+   },
+   "level": "advanced"
+  },
+  {
+   "id": "marine-peaceful-200",
+   "title": {
+    "cs": "Mořské: klidná parta",
+    "en": "Marine: peaceful group"
+   },
+   "water": "MARINE",
+   "volume": 200,
+   "temp": 25,
+   "stock": [
+    [
+     "amphiprion-ocellaris",
+     2
+    ],
+    [
+     "gramma-loreto",
+     1
+    ],
+    [
+     "nemateleotris-magnifica",
+     1
+    ],
+    [
+     "lysmata-amboinensis",
+     1
+    ]
+   ],
+   "why": {
+    "cs": "Klauni, krásný gramma a ohnivá ryba si v 200 l nepřekážejí. Zakryj nádrž (ohnivá ryba skáče) a nasazuj ryby postupně s karanténou.",
+    "en": "Clownfish, a colourful royal gramma and a firefish share 200 l without trouble. Cover the tank (firefish jump) and add the fish slowly with quarantine."
+   },
+   "level": "advanced"
+  }
+ ]
+}

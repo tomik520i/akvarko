@@ -110,7 +110,7 @@ akv_page_start(t('Tvoje akvárium v telefonu', 'Your aquarium in your phone'), '
       'Zkušební akvárko najdeš v appce i na webu. Poskládej si osádku a hned uvidíš, jestli se ryby k sobě hodí.',
       'The playground is in the app and on the web. Put a stock together and see right away whether the fish suit each other.'
   ) ?></p>
-  <p style="margin-top:12px"><a class="btn" href="/akvarko/playground"><?= fa('flask') ?> <?= t('Otevřít zkušební akvárko', 'Open the playground') ?></a></p>
+  <p style="margin-top:12px"><a class="btn" href="/akvarko/playground"><?= fa('flask') ?> <?= t('Otevřít zkušební akvárko', 'Open the playground') ?></a> <a class="btn secondary" href="/akvarko/zaciname"><?= fa('seedling') ?> <?= t('Začínáme s akváriem', 'Getting started') ?></a></p>
 </div>
 
 <h2><?= t('Jak to vypadá', 'Screenshots') ?></h2>
