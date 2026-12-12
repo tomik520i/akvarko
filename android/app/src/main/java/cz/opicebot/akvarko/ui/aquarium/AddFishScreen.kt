@@ -19,6 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -125,10 +129,10 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
                 }
             },
             onDismiss = { picked = null },
-        ) { count ->
+        ) { count, juvenile ->
             picked = null
             scope.launch {
-                AquariumActions.addStock(aquariumId, s.id, count)
+                AquariumActions.addStock(aquariumId, s.id, count, juvenile)
                 onDone()
             }
         }
@@ -141,9 +145,10 @@ fun CountDialog(
     species: Species,
     preview: ((Int) -> List<Issue>)? = null,
     onDismiss: () -> Unit,
-    onConfirm: (Int) -> Unit,
+    onConfirm: (Int, Boolean) -> Unit,
 ) {
     var count by remember { mutableIntStateOf(maxOf(species.school, 1)) }
+    var juvenile by remember { mutableStateOf(false) }
     val issues = remember(count) { preview?.invoke(count) ?: emptyList() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -156,6 +161,10 @@ fun CountDialog(
                     IconButton(onClick = { if (count > 1) count-- }) { Icon(Icons.Default.Remove, tr("Méně", "Fewer")) }
                     Text(pieces(count), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 12.dp))
                     IconButton(onClick = { if (count < 999) count++ }) { Icon(Icons.Default.Add, tr("Více", "More")) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                    FilterChip(!juvenile, { juvenile = false }, label = { Text(tr("Dospělí", "Adults")) }, leadingIcon = { Icon(Icons.Rounded.Spa, null, Modifier.size(18.dp)) })
+                    FilterChip(juvenile, { juvenile = true }, label = { Text(tr("Mláďata", "Juveniles")) }, leadingIcon = { Icon(Icons.Rounded.ChildCare, null, Modifier.size(18.dp)) })
                 }
                 if (species.school > 0) {
                     Text(tr("Doporučeno aspoň ${species.school} ks.", "At least ${species.school} recommended."), style = MaterialTheme.typography.bodySmall)
@@ -178,7 +187,7 @@ fun CountDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(count) }) { Text(tr("Přidat", "Add")) } },
+        confirmButton = { TextButton(onClick = { onConfirm(count, juvenile) }) { Text(tr("Přidat", "Add")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Zrušit", "Cancel")) } },
     )
 }

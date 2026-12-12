@@ -12,6 +12,8 @@ import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Scale
+import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.rounded.Spa
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -157,7 +159,7 @@ fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> 
             Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         when (tab) {
-            0 -> StockTab(a, stock, onAddFish, onOpenSpecies) { e, c -> scope.launch { AquariumActions.setCount(e, c) } }
+            0 -> StockTab(a, stock, onAddFish, onOpenSpecies, { e, j -> scope.launch { AquariumActions.setStage(e, j) } }) { e, c -> scope.launch { AquariumActions.setCount(e, c) } }
             1 -> FeedTab(a, feedTimes, log, items)
             2 -> CompatTab(a, report, items, onOpenSpecies)
         }
@@ -226,7 +228,7 @@ private fun HeaderCard(a: Aquarium, report: Report, items: List<StockItem>, last
 // ------------------------------------------------------------------ Osádka
 
 @Composable
-private fun StockTab(a: Aquarium, stock: List<StockEntry>, onAddFish: () -> Unit, onOpenSpecies: (String) -> Unit, onCount: (StockEntry, Int) -> Unit) {
+private fun StockTab(a: Aquarium, stock: List<StockEntry>, onAddFish: () -> Unit, onOpenSpecies: (String) -> Unit, onStage: (StockEntry, Boolean) -> Unit, onCount: (StockEntry, Int) -> Unit) {
     var removing by remember { mutableStateOf<StockEntry?>(null) }
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (stock.isEmpty()) {
@@ -248,6 +250,15 @@ private fun StockTab(a: Aquarium, stock: List<StockEntry>, onAddFish: () -> Unit
                     Column(Modifier.weight(1f).clickable { onOpenSpecies(e.speciesId) }) {
                         Text(s?.name ?: e.speciesId, style = MaterialTheme.typography.titleSmall)
                         Text(s?.latin ?: "", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (s != null) {
+                            val juv = e.stage == "JUV"
+                            FilterChip(
+                                juv, { onStage(e, !juv) },
+                                label = { Text(if (juv) tr("Mláďata", "Juveniles") else tr("Dospělí", "Adults"), style = MaterialTheme.typography.labelSmall) },
+                                leadingIcon = { Icon(if (juv) Icons.Rounded.ChildCare else Icons.Rounded.Spa, null, Modifier.size(14.dp)) },
+                                modifier = Modifier.padding(top = 4.dp).height(28.dp),
+                            )
+                        }
                     }
                     IconButton(onClick = { if (e.count <= 1) removing = e else onCount(e, e.count - 1) }) { Icon(Icons.Default.Remove, tr("Méně", "Fewer")) }
                     Text("${e.count}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(32.dp), maxLines = 1)
@@ -284,7 +295,7 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
     var picking by remember { mutableStateOf<FeedTime?>(null) }
     var addingNew by remember { mutableStateOf(false) }
     var confirmSuggest by remember { mutableStateOf(false) }
-    val perDay = Compatibility.suggestedFeedingsPerDay(items)
+    val plan = Compatibility.suggestedFeeding(items)
     val exactOk = FeedScheduler.canExact(context)
 
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -330,7 +341,7 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
         }
         if (items.isNotEmpty()) {
             item {
-                val feedText = tr("Doporučené krmení podle osádky: $perDay× denně", "Recommended feeding for this stock: $perDay× a day")
+                val feedText = tr("Doporučené krmení podle osádky: ${plan.text}", "Recommended feeding for this stock: ${plan.text}")
                 AskAiChip(AskAiContext(a.volumeL, a.waterType, a.targetTemp, items, feeding = feedText), AskIntent.FEEDING)
             }
         }
@@ -386,26 +397,28 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
     }
 
     if (confirmSuggest) {
-        val times = AquariumActions.suggestedMinutes(perDay).joinToString(", ") { minuteLabel(it) }
+        val times = AquariumActions.suggestedTimes(plan).joinToString(", ") { minuteLabel(it.first) }
         AlertDialog(
             onDismissRequest = { confirmSuggest = false },
             title = { Text(tr("Návrh krmení", "Feeding suggestion")) },
             text = {
                 Text(
                     tr(
-                        "Podle osádky doporučuji krmit $perDay× denně: $times.\n\n" +
-                            "Krm jen tolik, kolik ryby sežerou do 2–3 minut. Jeden den v týdnu bez krmení (půst) rybám prospívá – " +
-                            "stačí u času odznačit třeba neděli.\n\nStávající časy se nahradí.",
-                        "For your fish I recommend feeding $perDay× a day: $times.\n\n" +
-                            "Feed only as much as they eat in 2–3 minutes. One day a week without food (fasting) is good for fish – " +
-                            "just untick e.g. Sunday for a time.\n\nYour current times will be replaced.",
+                        "Podle osádky se doporučuje krmit ${plan.text}. Připomínky nastavím na spodní hranici: $times.\n\n" +
+                            "Krm jen tolik, kolik zvířata sežerou do 2–3 minut." +
+                            (if (plan.daily) " Jeden den v týdnu bez krmení (půst) rybám prospívá – stačí u času odznačit třeba neděli." else "") +
+                            "\n\nStávající časy se nahradí.",
+                        "For this stock, feeding ${plan.text} is recommended. I'll set reminders at the lower end: $times.\n\n" +
+                            "Feed only as much as they eat in 2–3 minutes." +
+                            (if (plan.daily) " One day a week without food (fasting) is good for fish – just untick e.g. Sunday for a time." else "") +
+                            "\n\nYour current times will be replaced.",
                     ),
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSuggest = false
-                    scope.launch { AquariumActions.applySuggestion(context, a.id, perDay) }
+                    scope.launch { AquariumActions.applySuggestion(context, a.id, plan) }
                 }) { Text(tr("Použít", "Apply")) }
             },
             dismissButton = { TextButton(onClick = { confirmSuggest = false }) { Text(tr("Zrušit", "Cancel")) } },
@@ -498,9 +511,9 @@ private fun CompatTab(a: Aquarium, report: Report, items: List<StockItem>, onOpe
     }
 
     adding?.let { s ->
-        CountDialog(s, onDismiss = { adding = null }) { count ->
+        CountDialog(s, onDismiss = { adding = null }) { count, juvenile ->
             adding = null
-            scope.launch { AquariumActions.addStock(a.id, s.id, count) }
+            scope.launch { AquariumActions.addStock(a.id, s.id, count, juvenile) }
         }
     }
 }

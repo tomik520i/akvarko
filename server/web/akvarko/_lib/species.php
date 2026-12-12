@@ -41,6 +41,16 @@ const AKV_SPECIES_RULES = [
     'snails'   => ['bool'],
     'males'    => ['bool'],
     'feed'     => ['int', 0, 6],
+    'feedJ'    => ['int', 1, 6],
+    'feedJMax' => ['int', 1, 6],
+    'feedJPer' => ['enum', 'd', 'w'],
+    'feedA'    => ['int', 1, 6],
+    'feedAMax' => ['int', 1, 6],
+    'feedAPer' => ['enum', 'd', 'w'],
+    'feedJNote'   => ['text', 0, 160],
+    'feedJNoteEn' => ['text', 0, 160],
+    'feedANote'   => ['text', 0, 160],
+    'feedANoteEn' => ['text', 0, 160],
     'diet'     => ['text', 0, 300],
     'dietEn'   => ['text', 0, 300],
     'note'     => ['text', 0, 600],
@@ -52,7 +62,21 @@ const AKV_SPECIES_DEFAULTS = [
     'en' => '', 'aka' => [], 'kind' => 'fish', 'water' => 'fresh', 'temper' => 'P', 'school' => 0, 'layer' => 'M',
     'nip' => false, 'longFins' => false, 'pred' => 0, 'shrimp' => 0, 'snails' => false, 'males' => false,
     'feed' => 2, 'diet' => '', 'dietEn' => '', 'note' => '', 'noteEn' => '',
+    'feedJ' => 3, 'feedJMax' => 3, 'feedJPer' => 'd', 'feedA' => 2, 'feedAMax' => 2, 'feedAPer' => 'd',
+    'feedJNote' => '', 'feedJNoteEn' => '', 'feedANote' => '', 'feedANoteEn' => '',
 ];
+
+/** Výchozí hodnota pole krmení podle (starého) pole feed = dospělci za den: feedJ = feed + 1 (max 6). */
+function akv_species_feed_default(string $f, mixed $feed): mixed
+{
+    $feed = is_numeric($feed) ? max(1, min(6, (int)$feed)) : 2;
+    $j = min($feed + 1, 6);
+    return match ($f) {
+        'feedJ', 'feedJMax' => $j,
+        'feedA', 'feedAMax' => $feed,
+        default => AKV_SPECIES_DEFAULTS[$f] ?? null,
+    };
+}
 
 const AKV_SPECIES_SOURCES_MIN = 5;
 const AKV_SPECIES_SOURCES_MAX = 500;
@@ -243,7 +267,13 @@ function akv_species_row_out(array $row, ?array $rating = null): array
     $d = akv_species_row_data($row);
     $s = ['id' => (string)$row['species_id']];
     foreach (akv_species_fields() as $f) {
-        $s[$f] = $d[$f] ?? (AKV_SPECIES_DEFAULTS[$f] ?? null);
+        $s[$f] = $d[$f] ?? akv_species_feed_default($f, $d['feed'] ?? 2);
+    }
+    if (!isset($d['feedJMax'])) {
+        $s['feedJMax'] = $s['feedJ'];
+    }
+    if (!isset($d['feedAMax'])) {
+        $s['feedAMax'] = $s['feedA'];
     }
     return $s + [
         'sources'    => (string)($d['sources'] ?? ''),
@@ -358,7 +388,12 @@ function akv_species_validate(array $input, ?array $base = null, string $sources
         } elseif ($base !== null && array_key_exists($f, $base)) {
             $v = $base[$f];
         } else {
-            $v = AKV_SPECIES_DEFAULTS[$f] ?? null;
+            $v = akv_species_feed_default($f, $input['feed'] ?? $base['feed'] ?? 2);
+            if ($f === 'feedJMax') {
+                $v = $clean['feedJ'] ?? $v;
+            } elseif ($f === 'feedAMax') {
+                $v = $clean['feedA'] ?? $v;
+            }
         }
         [$val, $msg] = akv_species_check_field($f, $v);
         if ($msg !== null) {
@@ -366,6 +401,14 @@ function akv_species_validate(array $input, ?array $base = null, string $sources
         } else {
             $clean[$f] = $val;
         }
+    }
+    foreach (['feedJ', 'feedA'] as $p) {
+        if (isset($clean[$p], $clean[$p . 'Max']) && $clean[$p . 'Max'] < $clean[$p]) {
+            $err[$p . 'Max'] = t('Horní hranice musí být aspoň jako dolní.', 'The upper bound must be at least the lower bound.');
+        }
+    }
+    if (isset($clean['feedA'], $clean['feedAPer'])) {
+        $clean['feed'] = $clean['feedAPer'] === 'd' ? $clean['feedA'] : 1; // zpětná kompatibilita se starými verzemi appky
     }
     if (isset($clean['tMin'], $clean['tMax']) && $clean['tMax'] - $clean['tMin'] < 1) {
         $err['tMax'] = t('Nejvyšší teplota musí být aspoň o 1 °C vyšší než nejnižší.', 'The maximum temperature must be at least 1 °C above the minimum.');

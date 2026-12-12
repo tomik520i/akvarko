@@ -66,7 +66,8 @@ private val formSaver = Saver<SnapshotStateMap<String, String>, HashMap<String, 
 
 private fun defaultForm(): Map<String, String> = mapOf(
     "kind" to "fish", "water" to "fresh", "temper" to "P", "layer" to "M", "shrimp" to "0",
-    "school" to "0", "pred" to "0", "feed" to "2",
+    "school" to "0", "pred" to "0",
+    "feedJ" to "3", "feedJMax" to "3", "feedJPer" to "d", "feedA" to "2", "feedAMax" to "2", "feedAPer" to "d",
     "nip" to "0", "longFins" to "0", "snails" to "0", "males" to "0",
 )
 
@@ -107,8 +108,16 @@ private fun validate(f: Map<String, String>, requireSources: Boolean): Map<Strin
     if (school == null || school < 0 || school > 100) e["school"] = tr("0–100 ks", "0–100 pcs")
     val pred = f.num("pred")
     if (pred == null || pred < 0 || pred > 2) e["pred"] = tr("0–2", "0–2")
-    val feed = s("feed").toIntOrNull()
-    if (feed == null || feed < 0 || feed > 6) e["feed"] = tr("0–6× denně", "0–6 per day")
+    for (p in listOf("feedJ", "feedA")) {
+        val lo = s(p).toIntOrNull()
+        val hi = s(p + "Max").toIntOrNull()
+        if (lo == null || lo < 1 || lo > 6) e[p] = tr("1–6", "1–6")
+        if (hi == null || hi > 6) e[p + "Max"] = tr("1–6", "1–6")
+        else if (lo != null && hi < lo) e[p + "Max"] = tr("Aspoň jako „od“.", "At least the “from” value.")
+        if (s(p + "Per") !in setOf("d", "w")) e[p + "Per"] = tr("Za den nebo za týden.", "Per day or per week.")
+        if (s(p + "Note").length > 160) e[p + "Note"] = tr("Nejvýš 160 znaků.", "At most 160 characters.")
+        if (s(p + "NoteEn").length > 160) e[p + "NoteEn"] = tr("Nejvýš 160 znaků.", "At most 160 characters.")
+    }
 
     if (s("diet").length > 300) e["diet"] = tr("Nejvýš 300 znaků.", "At most 300 characters.")
     if (s("dietEn").length > 300) e["dietEn"] = tr("Nejvýš 300 znaků.", "At most 300 characters.")
@@ -128,6 +137,9 @@ private fun buildFields(f: Map<String, String>, withLatin: Boolean, withSources:
         val v = fieldJson(def, f[def.key] ?: "") ?: continue
         m[def.key] = v
     }
+    // starší verze appky čtou jen „feed“ = dospělci za den
+    val fa = (f["feedA"] ?: "").trim().toIntOrNull()
+    m["feed"] = JsonPrimitive(if (f["feedAPer"] == "w") 1 else (fa ?: 2).coerceIn(1, 6))
     if (withSources) m["sources"] = JsonPrimitive((f["sources"] ?: "").trim())
     return JsonObject(m)
 }
@@ -292,9 +304,23 @@ fun SpeciesEditorScreen(editId: String?, onBack: () -> Unit, onSaved: (String) -
                         FField(tr("Velikost (cm)", "Size (cm)"), v("size"), { set("size", it) }, Modifier.weight(1f), err("size"), KeyboardType.Decimal)
                         FField(tr("Min. objem (l)", "Min. volume (l)"), v("vol"), { set("vol", it) }, Modifier.weight(1f), err("vol"), KeyboardType.Number)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FField(tr("Min. hejno (ks)", "Min. group (pcs)"), v("school"), { set("school", it) }, Modifier.weight(1f), err("school"), KeyboardType.Number, hint = tr("0 = bez hejna", "0 = not a schooler"))
-                        FField(tr("Krmení denně", "Feedings a day"), v("feed"), { set("feed", it) }, Modifier.weight(1f), err("feed"), KeyboardType.Number)
+                    FField(tr("Min. hejno (ks)", "Min. group (pcs)"), v("school"), { set("school", it) }, Modifier.fillMaxWidth(), err("school"), KeyboardType.Number, hint = tr("0 = bez hejna", "0 = not a schooler"))
+                }
+            }
+
+            SectionTitle(tr("Krmení", "Feeding"), Modifier.padding(top = 0.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    for ((p, title) in listOf("feedJ" to tr("Mláďata", "Juveniles"), "feedA" to tr("Dospělí", "Adults"))) {
+                        Text(title, style = MaterialTheme.typography.titleSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FField(tr("Krmení od", "Feedings from"), v(p), { set(p, it) }, Modifier.weight(1f), err(p), KeyboardType.Number)
+                            FField(tr("do", "to"), v(p + "Max"), { set(p + "Max", it) }, Modifier.weight(1f), err(p + "Max"), KeyboardType.Number)
+                        }
+                        ChoicePicker(perChoices(), v(p + "Per").ifBlank { "d" }) { set(p + "Per", it) }
+                        FField(tr("Čím a jak (česky)", "What and how (Czech)"), v(p + "Note"), { set(p + "Note", it) }, error = err(p + "Note"), maxLines = 3)
+                        FField(tr("Čím a jak (anglicky)", "What and how (English)"), v(p + "NoteEn"), { set(p + "NoteEn", it) }, error = err(p + "NoteEn"), maxLines = 3)
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }

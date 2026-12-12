@@ -69,6 +69,11 @@ internal fun layerChoices() = listOf(
     "D" to tr("Dno", "Bottom"),
 )
 
+internal fun perChoices() = listOf(
+    "d" to tr("Za den", "Per day"),
+    "w" to tr("Za týden", "Per week"),
+)
+
 internal fun shrimpChoices() = listOf(
     "0" to tr("Neublíží", "Safe"),
     "1" to tr("Mladé", "Babies"),
@@ -98,7 +103,16 @@ internal val PROPOSABLE_FIELDS: List<FieldDef> = listOf(
     FieldDef("shrimp", "Nebezpečí pro krevetky", "Danger to shrimp", FT.Choice, ::shrimpChoices),
     FieldDef("snails", "Požírá šneky", "Eats snails", FT.Bool),
     FieldDef("males", "Samci agresivní mezi sebou", "Males fight each other", FT.Bool),
-    FieldDef("feed", "Krmení za den", "Feedings per day", FT.Int),
+    FieldDef("feedJ", "Mláďata: krmení od", "Juveniles: feedings from", FT.Int),
+    FieldDef("feedJMax", "Mláďata: krmení do", "Juveniles: feedings to", FT.Int),
+    FieldDef("feedJPer", "Mláďata: za", "Juveniles: per", FT.Choice, ::perChoices),
+    FieldDef("feedJNote", "Mláďata: čím krmit (česky)", "Juveniles: what to feed (Czech)", FT.Text, multiline = true),
+    FieldDef("feedJNoteEn", "Mláďata: čím krmit (anglicky)", "Juveniles: what to feed (English)", FT.Text, multiline = true),
+    FieldDef("feedA", "Dospělí: krmení od", "Adults: feedings from", FT.Int),
+    FieldDef("feedAMax", "Dospělí: krmení do", "Adults: feedings to", FT.Int),
+    FieldDef("feedAPer", "Dospělí: za", "Adults: per", FT.Choice, ::perChoices),
+    FieldDef("feedANote", "Dospělí: čím krmit (česky)", "Adults: what to feed (Czech)", FT.Text, multiline = true),
+    FieldDef("feedANoteEn", "Dospělí: čím krmit (anglicky)", "Adults: what to feed (English)", FT.Text, multiline = true),
     FieldDef("diet", "Potrava (česky)", "Diet (Czech)", FT.Text, multiline = true),
     FieldDef("dietEn", "Potrava (anglicky)", "Diet (English)", FT.Text, multiline = true),
     FieldDef("note", "Poznámka (česky)", "Note (Czech)", FT.Text, multiline = true),
@@ -140,6 +154,16 @@ internal fun Species.rawValue(key: String): String = when (key) {
     "snails" -> if (snails) "1" else "0"
     "males" -> if (males) "1" else "0"
     "feed" -> feed.toString()
+    "feedJ" -> feedJ.toString()
+    "feedJMax" -> feedJMax.toString()
+    "feedJPer" -> feedJPer
+    "feedJNote" -> feedJNote
+    "feedJNoteEn" -> feedJNoteEn
+    "feedA" -> feedA.toString()
+    "feedAMax" -> feedAMax.toString()
+    "feedAPer" -> feedAPer
+    "feedANote" -> feedANote
+    "feedANoteEn" -> feedANoteEn
     "diet" -> diet
     "dietEn" -> dietEn
     "note" -> note

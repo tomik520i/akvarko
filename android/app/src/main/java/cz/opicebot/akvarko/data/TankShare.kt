@@ -132,7 +132,7 @@ object TankShare {
             put("waterType", a.waterType)
             if (a.targetTemp != null) put("targetTemp", a.targetTemp) else put("targetTemp", JsonNull)
             put("stock", buildJsonArray {
-                stock.forEach { add(buildJsonObject { put("speciesId", it.speciesId); put("count", it.count) }) }
+                stock.forEach { add(buildJsonObject { put("speciesId", it.speciesId); put("count", it.count); put("stage", it.stage) }) }
             })
             put("feed", buildJsonArray {
                 feed.forEach { add(buildJsonObject { put("minuteOfDay", it.minuteOfDay); put("daysMask", it.daysMask); put("enabled", it.enabled) }) }
@@ -172,14 +172,15 @@ object TankShare {
                 val o = e as? JsonObject ?: return@mapNotNull null
                 val id = o.str("speciesId") ?: return@mapNotNull null
                 val n = o.int("count") ?: return@mapNotNull null
-                if (n > 0) id to n else null
+                if (n > 0) id to (n to (if (o.str("stage") == "JUV") "JUV" else "ADULT")) else null
             }.toMap()
             val existing = dao.stock(aquariumId)
             existing.filter { it.speciesId !in wanted }.forEach { dao.deleteStock(it) }
-            wanted.forEach { (id, n) ->
+            wanted.forEach { (id, ns) ->
+                val (n, stage) = ns
                 val e = existing.firstOrNull { it.speciesId == id }
-                if (e == null) dao.insertStock(StockEntry(aquariumId = aquariumId, speciesId = id, count = n))
-                else if (e.count != n) dao.updateStock(e.copy(count = n))
+                if (e == null) dao.insertStock(StockEntry(aquariumId = aquariumId, speciesId = id, count = n, stage = stage))
+                else if (e.count != n || e.stage != stage) dao.updateStock(e.copy(count = n, stage = stage))
             }
         }
         (snap["feed"] as? JsonArray)?.let { arr ->

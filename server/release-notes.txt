@@ -1,5 +1,4 @@
-Mořská akvária: nový typ vody a prvních 10 mořských druhů (klauni, bodloci, kreveta čistič…)
-Srozumitelnější typy vody: teplá sladká, studená sladká a mořská – s popisem, co který znamená
-Průvodce Začínáme: srovnání typů akvárií, 12 tipů do začátku a osvědčené kombinace pro začátečníky
-Zeptat se AI: připravený dotaz k tvému akváriu na jedno klepnutí – vlož ho do ChatGPT, Claude či jiné AI
-Filtr sladkovodní / mořské v knihovně druhů
+Krmení mláďat a dospělců: u všech 67 druhů zvlášť – kolikrát denně či týdně a čím krmit
+U každé ryby v akváriu přepneš Dospělí / Mláďata a návrh připomínek se přizpůsobí
+Návrh připomínek počítá i s krmením jen několikrát týdně (třeba dospělý axolotl 2–3× týdně)
+Opravené popisy potravy (krevety, šneci, terčovec, bodlok…)

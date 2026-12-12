@@ -1,5 +1,4 @@
-Marine tanks: a new water type and the first 10 marine species (clownfish, tangs, cleaner shrimp…)
-Clearer water types: warm freshwater, cold freshwater and marine – with what each one means
-Getting started guide: tank types compared, 12 beginner tips and proven beginner combinations
-Ask an AI: a ready-made question about your tank in one tap – paste it into ChatGPT, Claude or any AI
-Freshwater / marine filter in the species library
+Feeding for juveniles and adults: every one of the 67 species separately – how often per day or week and what to feed
+Switch Adults / Juveniles for each fish in a tank and the reminder suggestion adapts
+The reminder suggestion now also covers feeding just a few times a week (e.g. an adult axolotl 2–3× a week)
+Corrected diet descriptions (shrimp, snails, discus, tangs…)

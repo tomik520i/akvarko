@@ -296,7 +296,6 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
                             KeyValue(tr("Teplota", "Temperature"), "${fmt(s.tMin)}–${fmt(s.tMax)} °C")
                             KeyValue(tr("Velikost", "Size"), tr("až ${fmt(s.size)} cm", "up to ${fmt(s.size)} cm"))
                             KeyValue(tr("Povaha", "Temperament"), s.temperLabel)
-                            KeyValue(tr("Krmení", "Feeding"), tr("${s.feed}× denně", "${s.feed}× a day"))
                         }
                         Column(Modifier.weight(1f)) {
                             KeyValue("pH", "${fmt(s.phMin)}–${fmt(s.phMax)}")
@@ -305,6 +304,10 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
                             KeyValue(tr("Skupina", "Group"), if (s.school > 0) tr("aspoň ${s.school} ks", "at least ${s.school}") else tr("jednotlivě / páry", "single / pairs"))
                         }
                     }
+                    KeyValue(tr("Krmení – mláďata", "Feeding – juveniles"), s.feedFreqText(true))
+                    if (s.feedJNoteText.isNotBlank()) Text(s.feedJNoteText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    KeyValue(tr("Krmení – dospělí", "Feeding – adults"), s.feedFreqText(false))
+                    if (s.feedANoteText.isNotBlank()) Text(s.feedANoteText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 

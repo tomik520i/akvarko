@@ -101,11 +101,20 @@
       badge.replaceChildren(b, r);
     }
     badge.hidden = !comm;
+    const feedLine = (sp, p) => {
+      const feed = Number(sp.feed) || 2;
+      const lo = Number(sp['feed' + p]) || (p === 'J' ? Math.min(feed + 1, 6) : feed);
+      const hi = Math.max(lo, Number(sp['feed' + p + 'Max']) || lo);
+      const per = sp['feed' + p + 'Per'] === 'w' ? T('týdně', 'a week') : T('denně', 'a day');
+      const note = T(sp['feed' + p + 'Note'] || '', sp['feed' + p + 'NoteEn'] || sp['feed' + p + 'Note'] || '');
+      return `${lo === hi ? lo : lo + '–' + hi}× ${per}` + (note ? ` – ${note}` : '');
+    };
     const kv = [
       [T('Teplota', 'Temperature'), `${num(s.tMin)}–${num(s.tMax)} °C`], ['pH', `${num(s.phMin)}–${num(s.phMax)}`],
       [T('Velikost', 'Size'), `${T('až', 'up to')} ${num(s.size)} cm`], [T('Akvárium', 'Tank'), `${T('od', 'from')} ${s.vol} l`],
       [T('Povaha', 'Temperament'), TEMPER[s.temper] || '–'], [T('Kde plave', 'Swims'), LAYER[s.layer] || '–'],
-      [T('Krmení', 'Feeding'), `${s.feed}× ${T('denně', 'a day')}`],
+      [T('Krmení – mláďata', 'Feeding – juveniles'), feedLine(s, 'J')],
+      [T('Krmení – dospělí', 'Feeding – adults'), feedLine(s, 'A')],
       [T('Skupina', 'Group'), s.school > 0 ? `${T('aspoň', 'at least')} ${s.school} ${T('ks', 'pcs')}` : T('jednotlivě / páry', 'single / pairs')],
     ];
     $('sheet-kv').replaceChildren(...kv.map(([k, v]) => {

@@ -64,7 +64,7 @@ object AskAi {
         "MARINE" to ("mořská voda" to "marine (saltwater)"),
     )
 
-    private fun stockLine(s: Species, count: Int): String {
+    private fun stockLine(s: Species, count: Int, juvenile: Boolean = false): String {
         val parts = mutableListOf(
             tr("teplota", "temperature") + " ${num(s.tMin)}–${num(s.tMax)} °C",
             "pH ${num(s.phMin)}–${num(s.phMax)}",
@@ -74,7 +74,7 @@ object AskAi {
             if (s.school > 0) tr("hejno min. ${s.school} ks", "school of at least ${s.school}") else tr("není hejnová", "not a schooling species"),
         )
         if (s.isMarine) parts += tr("mořský", "marine") else if (s.isBrackish) parts += tr("brakický", "brackish")
-        return "- ${count}× ${s.name} (${s.latin}): ${parts.joinToString(", ")}"
+        return "- ${count}× ${s.name}" + (if (juvenile) tr(" (mláďata)", " (juveniles)") else "") + " (${s.latin}): ${parts.joinToString(", ")}"
     }
 
     private fun speciesBlock(s: Species): String = buildList {
@@ -90,7 +90,8 @@ object AskAi {
         add("- " + tr("Povaha", "Temperament") + ": ${s.temperLabel}")
         add("- " + tr("Kde plave", "Swims") + ": ${s.layerLabel}")
         add("- " + tr("Minimální hejno", "Minimum school") + ": " + if (s.school > 0) "${s.school}" else tr("není hejnová", "not a schooling species"))
-        add("- " + tr("Krmení za den", "Feedings per day") + ": ${s.feed}")
+        add("- " + tr("Krmení", "Feeding") + ": " + tr("mláďata ${s.feedFreqText(true)}, dospělí ${s.feedFreqText(false)}", "juveniles ${s.feedFreqText(true)}, adults ${s.feedFreqText(false)}"))
+        listOf(s.feedJNoteText to tr("Mláďata – čím krmit", "Juveniles – what to feed"), s.feedANoteText to tr("Dospělí – čím krmit", "Adults – what to feed")).forEach { (t, l) -> if (t.isNotBlank()) add("- $l: $t") }
         val fl = buildList {
             if (s.kind != "fish") add(tr("druh: ", "type: ") + s.kind)
             if (s.nip) add(tr("okusuje ploutve", "nips fins"))
@@ -133,7 +134,7 @@ object AskAi {
         }
         val vals = mapOf(
             "tank" to tank,
-            "stock" to (stock.takeIf { it.isNotEmpty() }?.joinToString("\n") { stockLine(it.species, it.count) } ?: tr("- (zatím žádné ryby)", "- (no fish yet)")),
+            "stock" to (stock.takeIf { it.isNotEmpty() }?.joinToString("\n") { stockLine(it.species, it.count, it.juvenile) } ?: tr("- (zatím žádné ryby)", "- (no fish yet)")),
             "verdict" to verdict,
             "issues" to issues,
             "species" to (ctx.species?.let(::speciesBlock) ?: ""),

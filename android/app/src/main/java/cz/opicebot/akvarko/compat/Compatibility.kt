@@ -14,7 +14,42 @@ data class Issue(
     val speciesIds: Set<String>,
 )
 
-data class StockItem(val species: Species, val count: Int)
+data class StockItem(val species: Species, val count: Int, val juvenile: Boolean = false)
+
+/** Návrh krmení: buď N× denně ([perDay]), nebo N× týdně ([perWeek]) ve dnech [weekDays] (0 = po … 6 = ne). */
+/** Připomínky se nastaví podle spodní hranice; [hiPerWeek] je horní hranice doporučení (jen pro text). */
+data class FeedPlan(val perDay: Int = 0, val perWeek: Int = 0, val hiPerWeek: Int = 0) {
+    val daily get() = perDay > 0
+    val weekDays: List<Int>
+        get() = when (perWeek) {
+            1 -> listOf(5)
+            2 -> listOf(0, 3)
+            3 -> listOf(0, 2, 4)
+            4 -> listOf(0, 1, 3, 5)
+            5 -> listOf(0, 1, 2, 3, 4)
+            else -> listOf(0, 1, 2, 3, 4, 5)
+        }
+    val text: String
+        get() {
+            if (daily) {
+                val hi = (hiPerWeek / 7.0).roundToInt().coerceIn(perDay, 5)
+                val n = if (hi > perDay) "$perDay–$hi" else "$perDay"
+                return tr("${n}× denně", "${n}× a day")
+            }
+            val names = weekDays.joinToString(", ") { tr(DAYS_CZ[it], DAYS_EN[it]) }
+            val range = when {
+                hiPerWeek >= 7 -> tr("${perWeek}× týdně až denně", "${perWeek}× a week to daily")
+                hiPerWeek > perWeek -> tr("${perWeek}–${hiPerWeek}× týdně", "${perWeek}–${hiPerWeek}× a week")
+                else -> tr("${perWeek}× týdně", "${perWeek}× a week")
+            }
+            return "$range ($names)"
+        }
+
+    companion object {
+        private val DAYS_CZ = listOf("po", "út", "st", "čt", "pá", "so", "ne")
+        private val DAYS_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    }
+}
 
 data class Report(
     val level: Level,
@@ -301,11 +336,16 @@ object Compatibility {
             .toList()
     }
 
-    /** Návrh krmení podle osádky: počet krmení denně. */
-    fun suggestedFeedingsPerDay(stock: List<StockItem>): Int {
-        val fish = stock.filter { (it.species.isFish || it.species.isAmphibian) && it.count > 0 }
-        if (fish.isEmpty()) return 1
-        return fish.maxOf { it.species.feed }.coerceIn(1, 3)
+    /** Návrh krmení podle osádky: nejnáročnější druh (a fáze života) vyhrává. */
+    fun suggestedFeeding(stock: List<StockItem>): FeedPlan {
+        val live = stock.filter { it.count > 0 }
+        var cands = live.filter { it.species.isFish || it.species.isAmphibian }
+        if (cands.isEmpty()) cands = live.filter { it.species.isShrimp || it.species.isSnail }
+        if (cands.isEmpty()) return FeedPlan(perDay = 1)
+        val max = cands.maxOf { it.species.feedPerWeek(it.juvenile) }
+        val hi = maxOf(max, cands.maxOf { it.species.feedPerWeekMax(it.juvenile) })
+        return if (max >= 7) FeedPlan(perDay = (max / 7.0).roundToInt().coerceIn(1, 5), hiPerWeek = hi)
+        else FeedPlan(perWeek = max.coerceAtLeast(1), hiPerWeek = hi)
     }
 
     fun fmt(d: Double): String = num(d)

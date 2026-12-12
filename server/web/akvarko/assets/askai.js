@@ -45,6 +45,12 @@
       if (d.temp != null && d.temp !== '') l.push(`- ${T('Teplota', 'Temperature')}: ${n(Number(d.temp))} °C`);
       return l.length ? l.join('\n') : T('- (údaje nezadány)', '- (not provided)');
     };
+    const feedFreq = (sp, p) => {
+      const feed = Number(sp.feed) || 2;
+      const lo = Number(sp['feed' + p]) || (p === 'J' ? Math.min(feed + 1, 6) : feed);
+      const hi = Math.max(lo, Number(sp['feed' + p + 'Max']) || lo);
+      return `${lo === hi ? lo : lo + '–' + hi}× ${sp['feed' + p + 'Per'] === 'w' ? T('týdně', 'a week') : T('denně', 'a day')}`;
+    };
     const speciesBlock = sp => {
       if (!sp) return '';
       const l = [
@@ -54,7 +60,7 @@
         `- ${T('Velikost dospělce', 'Adult size')}: ${n(sp.size)} cm`, `- ${T('Minimální akvárium', 'Minimum tank')}: ${sp.vol} l`,
         `- ${T('Povaha', 'Temperament')}: ${(TEMPER[sp.temper] || TEMPER.P)[en ? 1 : 0]}`, `- ${T('Kde plave', 'Swims')}: ${(LAYER[sp.layer] || LAYER.M)[en ? 1 : 0]}`,
         `- ${T('Minimální hejno', 'Minimum school')}: ${sp.school > 0 ? sp.school : T('není hejnová', 'not a schooling species')}`,
-        `- ${T('Krmení za den', 'Feedings per day')}: ${sp.feed}`,
+        `- ${T('Krmení', 'Feeding')}: ${T('mláďata', 'juveniles')} ${feedFreq(sp, 'J')}, ${T('dospělí', 'adults')} ${feedFreq(sp, 'A')}`,
       ];
       const fl = [];
       if (sp.kind && sp.kind !== 'fish') fl.push(T('druh: ', 'type: ') + sp.kind);

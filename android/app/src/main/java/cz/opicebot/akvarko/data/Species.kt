@@ -53,7 +53,17 @@ data class Species(
     val shrimp: Int = 0,                // 0 krevetkám neublíží | 1 mladé | 2 i dospělé
     val snails: Boolean = false,        // požírá šneky
     val males: Boolean = false,         // samci mezi sebou agresivní
-    val feed: Int = 2,                  // doporučené krmení za den
+    val feed: Int = 2,                  // dospělci za den (zpětná kompatibilita se starými verzemi)
+    val feedJ: Int = minOf(feed + 1, 6),    // mláďata: spodní hranice počtu krmení
+    val feedJMax: Int = feedJ,              // mláďata: horní hranice
+    val feedJPer: String = "d",             // d za den | w za týden
+    val feedA: Int = feed,                  // dospělci: spodní hranice
+    val feedAMax: Int = feedA,
+    val feedAPer: String = "d",
+    val feedJNote: String = "",
+    val feedJNoteEn: String = "",
+    val feedANote: String = "",
+    val feedANoteEn: String = "",
     val diet: String = "",
     val dietEn: String = "",
     val note: String = "",
@@ -71,6 +81,27 @@ data class Species(
     val shortName get() = name.substringBefore(" (")
     val dietText get() = if (AppLang.isEn && dietEn.isNotBlank()) dietEn else diet
     val noteText get() = if (AppLang.isEn && noteEn.isNotBlank()) noteEn else note
+    val feedJNoteText get() = if (AppLang.isEn && feedJNoteEn.isNotBlank()) feedJNoteEn else feedJNote
+    val feedANoteText get() = if (AppLang.isEn && feedANoteEn.isNotBlank()) feedANoteEn else feedANote
+
+    /** Text frekvence krmení: „3–5× denně“ / „2× týdně“. */
+    fun feedFreqText(juvenile: Boolean): String {
+        val lo = if (juvenile) feedJ else feedA
+        val hi = maxOf(lo, if (juvenile) feedJMax else feedAMax)
+        val per = if (juvenile) feedJPer else feedAPer
+        val n = if (hi == lo) "$lo×" else "$lo–$hi×"
+        return n + if (per == "w") tr(" týdně", " a week") else tr(" denně", " a day")
+    }
+    /** Krmení za týden (spodní hranice) pro daný stav. */
+    fun feedPerWeek(juvenile: Boolean): Int {
+        val n = if (juvenile) feedJ else feedA
+        return if ((if (juvenile) feedJPer else feedAPer) == "w") n else n * 7
+    }
+    /** Krmení za týden (horní hranice) pro daný stav. */
+    fun feedPerWeekMax(juvenile: Boolean): Int {
+        val n = maxOf(if (juvenile) feedJ else feedA, if (juvenile) feedJMax else feedAMax)
+        return if ((if (juvenile) feedJPer else feedAPer) == "w") n else n * 7
+    }
 
     val isFish get() = kind == "fish"
     val isShrimp get() = kind == "shrimp"
@@ -349,8 +380,8 @@ class SpeciesRepository(context: Context) {
 
         private val BOOL_FIELDS = setOf("nip", "longFins", "snails", "males", "community", "mine")
         private val NUM_FIELDS = setOf("tMin", "tMax", "phMin", "phMax", "size", "pred", "rating")
-        private val INT_FIELDS = setOf("vol", "school", "shrimp", "feed", "ratings")
-        private val STR_FIELDS = setOf("id", "latin", "cz", "en", "group", "kind", "temper", "water", "layer", "diet", "dietEn", "note", "noteEn", "status", "sources")
+        private val INT_FIELDS = setOf("vol", "school", "shrimp", "feed", "feedJ", "feedJMax", "feedA", "feedAMax", "ratings")
+        private val STR_FIELDS = setOf("id", "latin", "cz", "en", "group", "kind", "temper", "water", "layer", "diet", "dietEn", "note", "noteEn", "status", "sources", "feedJPer", "feedAPer", "feedJNote", "feedJNoteEn", "feedANote", "feedANoteEn")
 
         /** Srovná typy polí druhu ze serveru (0/1 místo bool, čísla jako text, aka jako text…). */
         fun normalizeSpeciesJson(o: JsonObject): JsonObject = buildJsonObject {

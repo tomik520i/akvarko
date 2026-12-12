@@ -1,6 +1,7 @@
 package cz.opicebot.akvarko.data.db
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -13,6 +14,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "aquariums")
@@ -36,6 +39,7 @@ data class StockEntry(
     val speciesId: String,
     val count: Int,
     val addedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "ADULT") val stage: String = "ADULT",   // ADULT | JUV
 )
 
 @Entity(
@@ -148,12 +152,20 @@ interface AquariumDao {
     suspend fun insertLog(l: FeedLog): Long
 }
 
-@Database(entities = [Aquarium::class, StockEntry::class, FeedTime::class, FeedLog::class], version = 1, exportSchema = false)
+@Database(entities = [Aquarium::class, StockEntry::class, FeedTime::class, FeedLog::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AquariumDao
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "akvarko.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "akvarko.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE stock ADD COLUMN stage TEXT NOT NULL DEFAULT 'ADULT'")
+            }
+        }
     }
 }
