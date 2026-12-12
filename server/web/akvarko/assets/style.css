@@ -722,16 +722,15 @@ html { scrollbar-color: #8ff5e033 transparent; }
 .pg-layout .card, .pg-verdict { scroll-margin-top: calc(var(--hdr-h) + 12px); }
 .pg-issues li, .pg-res { scroll-margin-top: calc(var(--hdr-h) + 12px); }
 @media (min-width: 900px) {
-  .pg-layout { min-height: 100vh; } /* dá panelům prostor, aby se „přilepily“ pod hlavičku */
   .pg-left, .pg-right {
     position: sticky; top: calc(var(--hdr-h) + 12px);
     max-height: calc(100vh - var(--hdr-h) - 24px);
-    overflow-y: auto; overscroll-behavior: contain;
+    overflow-y: auto;
     padding: 0 6px 2px 0; margin-right: -6px;
   }
   .pg-left > .card:first-child, .pg-right > .card:first-child { margin-top: 0; }
   .pg-left > :last-child, .pg-right > :last-child { margin-bottom: 4px; }
-  .pg-results { max-height: min(380px, 40vh); overscroll-behavior: contain; }
+  .pg-results { max-height: min(380px, 40vh); }
   .pg-bar-m { display: none !important; }
 }
 .pg-bar-m {
