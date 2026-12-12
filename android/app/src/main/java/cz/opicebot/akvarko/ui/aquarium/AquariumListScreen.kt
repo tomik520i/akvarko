@@ -4,6 +4,7 @@ import cz.opicebot.akvarko.i18n.tr
 import cz.opicebot.akvarko.i18n.plural
 import cz.opicebot.akvarko.ui.IconLine
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.SetMeal
@@ -87,6 +88,10 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     val (canNotify, recheckNotify) = rememberCanNotify()
     val newVersion = rememberNewVersion()
+    val sharedLinks by cz.opicebot.akvarko.data.TankShare.links.collectAsStateWithLifecycle()
+    val verified by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    var showJoin by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { cz.opicebot.akvarko.data.TankShare.pullAsync(context) }
 
     GlassPage(
         title = tr("Moje akvária", "My aquariums"),
@@ -111,6 +116,10 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                     Icon(Icons.Default.Add, null)
                     Text(tr("Založit akvárium", "Create aquarium"), fontWeight = FontWeight.SemiBold)
                 }
+                GlassButton(onClick = { showJoin = true }, modifier = Modifier.padding(top = 10.dp)) {
+                    Icon(Icons.Rounded.People, null, Modifier.size(18.dp))
+                    Text(tr("Připojit se ke sdílenému akváriu", "Join a shared aquarium"))
+                }
                 Spacer(Modifier.height(28.dp))
                 newVersion?.let { UpdateBanner(it); Spacer(Modifier.height(14.dp)) }
                 PlayHint()
@@ -131,6 +140,7 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                     val streak = feedStreak(fedTimes)
                     AquariumCard(
                         a = a,
+                        shared = sharedLinks.containsKey(a.id),
                         fishCount = items.sumOf { it.count },
                         speciesIds = items.map { it.species.id },
                         levelText = if (items.isEmpty()) tr("Bez osádky", "No fish") else report.level.label(),
@@ -148,8 +158,21 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                         },
                     )
                 }
+                item(key = "join") {
+                    GlassButton(onClick = { showJoin = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.People, null, Modifier.size(18.dp))
+                        Text(tr("Připojit se ke sdílenému akváriu", "Join a shared aquarium"))
+                    }
+                }
                 item(key = "hint") { PlayHint() }
             }
+        }
+    }
+
+    if (showJoin) {
+        JoinTankDialog(verified = verified?.verified == true, onDismiss = { showJoin = false }) { id ->
+            showJoin = false
+            onOpen(id)
         }
     }
 
@@ -171,6 +194,7 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
 @Composable
 private fun AquariumCard(
     a: Aquarium,
+    shared: Boolean,
     fishCount: Int,
     speciesIds: List<String>,
     levelText: String,
@@ -185,7 +209,12 @@ private fun AquariumCard(
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(a.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(a.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                        if (shared) {
+                            Icon(Icons.Rounded.People, tr("Sdílené s rodinou", "Shared with family"), Modifier.padding(start = 8.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                     Text(
 "${a.volumeL} l · $fishCount " + plural(fishCount, "obyvatel", "obyvatelé", "obyvatel", "animal", "animals") +
                             (a.targetTemp?.let { " · ${Compatibility.fmt(it)} °C" } ?: ""),

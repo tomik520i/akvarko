@@ -92,6 +92,7 @@ class FeedActionReceiver : BroadcastReceiver() {
                     FeedScheduler.scheduleReminder(context, aqId, at, attempt + 1)
                 } else {
                     dao.insertLog(FeedLog(aquariumId = aqId, action = "SKIPPED"))
+                    cz.opicebot.akvarko.data.TankShare.reportFeed(aqId, "skipped")
                 }
             }
         }

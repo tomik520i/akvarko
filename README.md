@@ -1,4 +1,6 @@
-# Akvárko
+# Aquarko
+
+*(Czech and Slovak name: **Akvárko**)*
 
 **English** · [Čeština (also for Slovakia)](README.cs.md)
 
@@ -15,7 +17,7 @@
   <img src="server/web/akvarko/assets/shots/species-detail.webp" width="190" alt="Species detail">
 </p>
 
-> **Android only.** Beta 0.2 – not on Google Play yet, it installs as a file (APK) from the website.
+> **Android only.** Beta 0.3 – not on Google Play yet, it installs as a file (APK) from the website.
 > There is no iPhone / iOS version: we are a tiny project and sadly can’t manage Apple development.
 
 ## Features
@@ -23,15 +25,20 @@
 - **Aquarium mirror** – tanks, volume, temperature and fish, shrimp and snails with counts.
 - **Live aquarium** – your fish swim in their own water layer (top / middle / bottom); the *Fed* button drops food in.
 - **Feeding reminders** – heads-up notifications with **Fed** and **Snooze**; dismiss it and it comes back later. Custom times, weekdays, quiet hours.
+- **Family mode** – share an aquarium with your household via a one-time invite code (valid 7 days, up to 10 people); everyone sees the same fish and feeding times, and when anyone feeds them, the others’ reminder disappears and they get a notification. Needs a verified e-mail.
 - **Compatibility** – temperature, pH, predators and prey, fin nippers, schools, tank size and load. Warns you before you add a fish.
 - **57 species with photos** – parameters, care, what to watch out for. Photos from Wikimedia Commons under free licences.
 - **Community map** – anonymous totals from other keepers: how many people keep a similar mix, what they add, which species are calm or aggressive and which pairs worked well or badly. Opt-in, no names, counts below 3 people are never shown.
-- **Web account without a password** – log in on the website with your app account (8-digit code or a one-tap link from the app) and see an overview of your tanks, feeding, ideas and messages.
+- **Optional e-mail and password** – add an e-mail and password to your anonymous account (confirm by e-mail, reset the password any time) to sign in on another phone or on the website; you can also register directly on the web.
+- **Community only for verified accounts** – map sharing, ratings, ideas and the fish library need a confirmed e-mail; reading stays public.
+- **Community fish library** – any verified user can add a species with all its parameters and sources; others rate how credible the data is (1–5 stars), keepers add notes, and correction proposals are approved by the admin.
+- **CZ / EN posts don’t mix** – community posts are split by language (default: no mixing); switch it in Settings.
 - **Ideas forum** – suggest features, like and comment; the most liked ideas come first.
 - **Message the admin** – bugs and questions straight from the app, replies arrive as notifications.
+- **Play with the background** – a mode that shows only the live aquarium, with tips on what to do.
 - **Playful background** – the app and website background is an aquarium: tap to scare the fish, hold to feed them, and now and then a **golden fish** swims by – can you catch it?
 - **Czech & English** – the app follows your phone’s language and country (Czech for Czechia and Slovakia), the website follows your location; both can be switched manually.
-- **No sign-up** – an anonymous account with a random name; your aquariums stay on your phone unless you turn on sharing.
+- **No sign-up needed** – an anonymous account with a random name; your aquariums stay on your phone unless you turn on sharing.
 
 ## Design: “liquid glass”
 
@@ -50,6 +57,7 @@ Android **8.0 and newer** (≈ 97 % of devices), phones and tablets, one APK for
 
 - Aquariums live on the phone. Nothing about them is uploaded unless you turn on *Contribute to the community map* or *Show my tanks on the web* in Settings; turning both off deletes the uploaded data.
 - The community map only shows totals of at least 3 people.
+- Your e-mail is stored only for sign-in, confirmation and password reset; the password is stored only as a hash. For now, e-mails are sent from the shared address shop@opicebot.cz.
 - The website stores a language cookie and, after you log in, a session cookie. No analytics, no ads. Details: [privacy policy](https://opicebot.cz/akvarko/soukromi?lang=en).
 
 ## Project structure
@@ -94,7 +102,8 @@ keyPassword=…
 - Apache + PHP 8.3 + MariaDB; the config (DB access, trusted proxies) lives outside the web root in `/var/www/akvarko-private/config.php`.
 - Deploy: put `AKV_HOST=user@server` into `server/.deploy.env` (not in git) and run `bash server/deploy.sh` – it also runs the DB migrations from `server/sql/schema.sql`.
 - New app version: bump `versionCode`/`versionName` in `android/app/build.gradle.kts`, write the release notes to `server/release-notes.txt` (Czech) and `server/release-notes.en.txt` (English) and run `bash server/release.sh`.
-- Admin account: `php _lib/cli/create_admin.php <name>` on the server.
+- Admin: an account whose verified e-mail is listed in `admin_emails` in the private config – or, on the server, `php _lib/cli/make_admin.php <email|#id> [--remove]`.
+- E-mails (confirmation, password reset) go out via SMTP configured in the private config (`mail` key; the password lives in a separate file, never in git).
 - Language by location uses the free **DB-IP Lite** country database (CC BY 4.0), copied on deploy; it is not part of the repository.
 
 ## Third-party sources and licences
@@ -108,4 +117,4 @@ keyPassword=…
 
 ## Support
 
-Akvárko is free. If you enjoy it, you can **[support the project with any amount](https://opicebot.cz/?public=prdelniopice&donation2=prdelniopice)** – or post an idea or a bug right in the app under **Community**.
+Aquarko is free. If you enjoy it, you can **[support the project with any amount](https://opicebot.cz/?public=prdelniopice&donation2=prdelniopice)** – or post an idea or a bug right in the app under **Community**.

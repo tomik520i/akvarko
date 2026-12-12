@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
         AppGraph.init(this)
         handleIntent(intent)
         PollWorker.runNow(this)
+        (application as? AkvarkoApp)?.refreshAccountOnce()
         setContent {
             AkvarkoTheme {
                 AppNav(deepLink = deepLink.value, onDeepLinkHandled = { deepLink.value = null })

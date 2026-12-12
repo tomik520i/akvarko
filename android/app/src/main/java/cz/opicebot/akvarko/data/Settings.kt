@@ -1,5 +1,6 @@
 package cz.opicebot.akvarko.data
 
+import cz.opicebot.akvarko.i18n.AppLang
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -27,12 +28,16 @@ data class AppSettings(
     val userToken: String? = null,
     val userId: Long = 0,
     val userName: String? = null,
+    // stav účtu ze serveru (me): ověřený e-mail odemyká komunitu, is_admin práva admina
+    val email: String? = null,
+    val emailPending: String? = null,
+    val verified: Boolean = false,
+    val hasPassword: Boolean = false,
+    val isAdmin: Boolean = false,
     // zprávy
     val notifyReplies: Boolean = true,
     val lastUserMsgId: Long = 0,
-    // admin
-    val adminToken: String? = null,
-    val adminName: String? = null,
+    // admin (práva plynou z účtu: isAdmin)
     val adminNotify: Boolean = true,
     val lastAdminMsgId: Long = 0,
     // fórum nápadů (-1 = ještě neinicializováno, první poll jen nastaví výchozí bod)
@@ -51,7 +56,21 @@ data class AppSettings(
     // komunita (obojí dobrovolné, výchozí vypnuto)
     val shareStats: Boolean = false,
     val webSync: Boolean = false,
+    // jazyk komunitních příspěvků (nápady, poznámky k rybám, návrhy oprav): auto | cs | en | all
+    val communityLangs: String = "auto",
+    // rodinný režim (sdílená akvária)
+    val notifyFamilyFeeds: Boolean = true,
+    val lastTankEventId: Long = -1,
 )
+
+/** Hodnota parametru `langs` pro API: auto = jen jazyk appky (nemíchat), all = obojí. */
+val AppSettings.contentLangs: String
+    get() = when (communityLangs) {
+        "cs" -> "cs"
+        "en" -> "en"
+        "all" -> "cs,en"
+        else -> AppLang.code
+    }
 
 class SettingsStore(private val context: Context) {
     private object K {
@@ -65,10 +84,17 @@ class SettingsStore(private val context: Context) {
         val userToken = stringPreferencesKey("user_token")
         val userId = longPreferencesKey("user_id")
         val userName = stringPreferencesKey("user_name")
+        val email = stringPreferencesKey("acc_email")
+        val emailPending = stringPreferencesKey("acc_email_pending")
+        val verified = booleanPreferencesKey("acc_verified")
+        val hasPassword = booleanPreferencesKey("acc_has_password")
+        val isAdmin = booleanPreferencesKey("acc_is_admin")
+        val communityLangs = stringPreferencesKey("community_langs")
         val notifyReplies = booleanPreferencesKey("notify_replies")
         val lastUserMsgId = longPreferencesKey("last_user_msg_id")
-        val adminToken = stringPreferencesKey("admin_token")
-        val adminName = stringPreferencesKey("admin_name")
+        // pozůstatek starého admin přihlášení (do 0.2.x) – jen se jednou smaže
+        val legacyAdminToken = stringPreferencesKey("admin_token")
+        val legacyAdminName = stringPreferencesKey("admin_name")
         val adminNotify = booleanPreferencesKey("admin_notify")
         val lastAdminMsgId = longPreferencesKey("last_admin_msg_id")
         val notifyIdeas = booleanPreferencesKey("notify_ideas")
@@ -82,6 +108,8 @@ class SettingsStore(private val context: Context) {
         val language = stringPreferencesKey("language")
         val shareStats = booleanPreferencesKey("share_stats")
         val webSync = booleanPreferencesKey("web_sync")
+        val notifyFamilyFeeds = booleanPreferencesKey("notify_family_feeds")
+        val lastTankEventId = longPreferencesKey("last_tank_event_id")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -101,10 +129,13 @@ class SettingsStore(private val context: Context) {
             userToken = this[K.userToken],
             userId = this[K.userId] ?: 0,
             userName = this[K.userName],
+            email = this[K.email],
+            emailPending = this[K.emailPending],
+            verified = this[K.verified] ?: false,
+            hasPassword = this[K.hasPassword] ?: false,
+            isAdmin = this[K.isAdmin] ?: false,
             notifyReplies = this[K.notifyReplies] ?: d.notifyReplies,
             lastUserMsgId = this[K.lastUserMsgId] ?: 0,
-            adminToken = this[K.adminToken],
-            adminName = this[K.adminName],
             adminNotify = this[K.adminNotify] ?: d.adminNotify,
             lastAdminMsgId = this[K.lastAdminMsgId] ?: 0,
             notifyIdeas = this[K.notifyIdeas] ?: d.notifyIdeas,
@@ -118,6 +149,9 @@ class SettingsStore(private val context: Context) {
             language = this[K.language] ?: d.language,
             shareStats = this[K.shareStats] ?: false,
             webSync = this[K.webSync] ?: false,
+            communityLangs = this[K.communityLangs] ?: "auto",
+            notifyFamilyFeeds = this[K.notifyFamilyFeeds] ?: d.notifyFamilyFeeds,
+            lastTankEventId = this[K.lastTankEventId] ?: -1,
         )
     }
 
@@ -137,16 +171,44 @@ class SettingsStore(private val context: Context) {
         it[K.lastIdeaCommentId] = -1
     }
     suspend fun setUserName(name: String) = context.dataStore.edit { it[K.userName] = name }
+    /** Zapomene účet (token i stav ze serveru) – příště se založí nový anonymní. */
+    suspend fun clearUser() = context.dataStore.edit {
+        it.remove(K.userToken); it[K.userId] = 0; it.remove(K.userName)
+        it.remove(K.email); it.remove(K.emailPending)
+        it[K.verified] = false; it[K.hasPassword] = false; it[K.isAdmin] = false
+        it[K.lastUserMsgId] = 0
+        it[K.lastIdeaCommentId] = -1
+    }
+    suspend fun setCommunityLangs(v: String) = context.dataStore.edit { it[K.communityLangs] = v }
+    /** Uloží stav účtu z odpovědi serveru (me / login). */
+    suspend fun setAccount(email: String?, emailPending: String?, verified: Boolean, hasPassword: Boolean, isAdmin: Boolean) =
+        context.dataStore.edit {
+            if (email == null) it.remove(K.email) else it[K.email] = email
+            if (emailPending == null) it.remove(K.emailPending) else it[K.emailPending] = emailPending
+            it[K.verified] = verified
+            it[K.hasPassword] = hasPassword
+            it[K.isAdmin] = isAdmin
+        }
+    suspend fun setNotifyFamilyFeeds(v: Boolean) = context.dataStore.edit { it[K.notifyFamilyFeeds] = v }
+    suspend fun setLastTankEventId(id: Long) = context.dataStore.edit {
+        if ((it[K.lastTankEventId] ?: -1) < id) it[K.lastTankEventId] = id
+    }
     suspend fun setNotifyReplies(v: Boolean) = context.dataStore.edit { it[K.notifyReplies] = v }
     suspend fun setLastUserMsgId(id: Long) = context.dataStore.edit {
         if ((it[K.lastUserMsgId] ?: 0) < id) it[K.lastUserMsgId] = id
     }
 
-    suspend fun setAdmin(token: String?, name: String?, lastMsgId: Long = 0) = context.dataStore.edit {
-        if (token == null) it.remove(K.adminToken) else it[K.adminToken] = token
-        if (name == null) it.remove(K.adminName) else it[K.adminName] = name
+    /** Účet se právě stal adminem: výchozí bod schránky, ať nepřijde lavina notifikací se starými zprávami. */
+    suspend fun setAdminBaseline(lastMsgId: Long) = context.dataStore.edit {
         it[K.lastAdminMsgId] = lastMsgId
         it[K.lastAdminIdeaId] = -1
+    }
+    /** Jednorázový úklid po starém admin přihlášení (X-Admin-Token). */
+    suspend fun clearLegacyAdmin() {
+        val p = context.dataStore.data.first()
+        if (p[K.legacyAdminToken] != null || p[K.legacyAdminName] != null) {
+            context.dataStore.edit { it.remove(K.legacyAdminToken); it.remove(K.legacyAdminName) }
+        }
     }
     suspend fun setAdminNotify(v: Boolean) = context.dataStore.edit { it[K.adminNotify] = v }
     suspend fun setLastAdminMsgId(id: Long) = context.dataStore.edit {

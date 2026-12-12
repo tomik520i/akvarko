@@ -89,7 +89,7 @@ internal fun NotificationsOffBanner(onChanged: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 IconLine(Icons.Rounded.NotificationsOff, tr("Připomínky krmení teď nepřijdou", "Feeding reminders won’t arrive now"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    tr("Notifikace pro Akvárko jsou vypnuté. Zapni je, ať rybky nehladoví.", "Notifications for Akvárko are off. Turn them on so your fish don’t go hungry."),
+                    tr("Notifikace pro Akvárko jsou vypnuté. Zapni je, ať rybky nehladoví.", "Notifications for Aquarko are off. Turn them on so your fish don’t go hungry."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -202,7 +202,7 @@ internal fun UpdateBanner(v: VersionInfo) {
     GlassCard(Modifier.fillMaxWidth(), onClick = { showDialog = true }, style = GlassStyle.Light, tint = Color(0x3329B6F6)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                IconLine(Icons.Rounded.NewReleases, tr("Je venku Akvárko ${v.versionName}", "Akvárko ${v.versionName} is out"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                IconLine(Icons.Rounded.NewReleases, tr("Je venku Akvárko ${v.versionName}", "Aquarko ${v.versionName} is out"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 v.notes.firstOrNull()?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }

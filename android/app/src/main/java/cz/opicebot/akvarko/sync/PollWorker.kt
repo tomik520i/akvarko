@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import cz.opicebot.akvarko.AppGraph
 import cz.opicebot.akvarko.BuildConfig
+import cz.opicebot.akvarko.data.TankShare
 import cz.opicebot.akvarko.feed.Notifications
 import java.util.concurrent.TimeUnit
 
@@ -44,7 +45,15 @@ class PollWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
             // účet na serveru zmizel (smazaný adminem) -> příště se vytvoří nový
             if (before.userToken != null && r.user == null) {
-                store.setUser(null, 0, null)
+                store.clearUser()
+            }
+
+            // stav účtu (ověření, admin) držet v souladu se serverem: když poll naznačí změnu, načíst me()
+            r.user?.let { pu ->
+                val changed = (pu.verified != null && pu.verified != before.verified) ||
+                    (pu.isAdmin != null && pu.isAdmin != before.isAdmin) ||
+                    ((r.admin != null) != before.isAdmin)
+                if (changed) runCatching { api.me() }
             }
 
             r.user?.messages?.takeIf { it.isNotEmpty() }?.let { msgs ->
@@ -52,8 +61,10 @@ class PollWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 store.setLastUserMsgId(msgs.maxOf { it.id })
             }
 
-            r.admin?.messages?.takeIf { it.isNotEmpty() }?.let { msgs ->
-                if (before.adminNotify) Notifications.showAdminInbox(context, msgs, r.admin.unread)
+            // admin část jen pro účet, který už byl adminem před tímhle pollem (nový admin dostane nejdřív výchozí bod)
+            val admin = r.admin?.takeIf { before.isAdmin }
+            admin?.messages?.takeIf { it.isNotEmpty() }?.let { msgs ->
+                if (before.adminNotify) Notifications.showAdminInbox(context, msgs, admin.unread)
                 store.setLastAdminMsgId(msgs.maxOf { it.id })
             }
 
@@ -66,7 +77,7 @@ class PollWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     store.setLastIdeaCommentId(pu.ideaComments.maxOf { it.id })
                 }
             }
-            r.admin?.let { pa ->
+            admin?.let { pa ->
                 if (before.lastAdminIdeaId < 0) {
                     store.setLastAdminIdeaId(pa.ideasMax)
                 } else if (pa.ideas.isNotEmpty()) {
@@ -74,6 +85,8 @@ class PollWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     store.setLastAdminIdeaId(pa.ideas.maxOf { it.id })
                 }
             }
+
+            runCatching { TankShare.onPoll(context, r.tanks, store.get()) }
 
             r.version?.let { v ->
                 if (v.versionCode > BuildConfig.VERSION_CODE && v.versionCode > before.notifiedVersionCode) {

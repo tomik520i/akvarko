@@ -28,6 +28,7 @@ object Notifications {
     const val CH_ADMIN = "admin_inbox"
     const val CH_UPDATES = "updates"
     const val CH_IDEAS = "ideas"
+    const val CH_FAMILY = "family"
 
     const val EXTRA_OPEN = "open"
     const val OPEN_AQUARIUM = "aquarium"
@@ -64,6 +65,9 @@ object Notifications {
                 },
                 NotificationChannel(CH_IDEAS, tr("Nápady (komunita)", "Ideas (community)"), NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = tr("Komentáře a změny stavu u tvých nápadů, pro admina nové nápady", "Comments and status changes on your ideas; new ideas for the admin")
+                },
+                NotificationChannel(CH_FAMILY, tr("Rodina: krmení", "Family: feeding"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = tr("Když někdo z rodiny nakrmí sdílené akvárium", "When someone in the family feeds a shared aquarium")
                 },
             )
         )
@@ -121,6 +125,21 @@ object Notifications {
 
     fun cancelFeed(context: Context, aquariumId: Long) {
         NotificationManagerCompat.from(context).cancel(feedNotificationId(aquariumId))
+    }
+
+    /** „Petr nakrmil Obývák“ – někdo z rodiny nakrmil sdílené akvárium. */
+    @SuppressLint("MissingPermission")
+    fun showFamilyFed(context: Context, aquarium: Aquarium, who: String) {
+        if (!canNotify(context)) return
+        val b = NotificationCompat.Builder(context, CH_FAMILY)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setColor(ACCENT)
+            .setContentTitle(tr("$who nakrmil(a) ${aquarium.name}", "$who fed ${aquarium.name}"))
+            .setContentText(tr("Připomínka krmení zrušena.", "The feeding reminder was cancelled."))
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context, OPEN_AQUARIUM, aquarium.id, 600_000 + aquarium.id.toInt()))
+        NotificationManagerCompat.from(context).notify(2000 + aquarium.id.toInt(), b.build())
     }
 
     @SuppressLint("MissingPermission")
@@ -212,7 +231,7 @@ object Notifications {
         val b = NotificationCompat.Builder(context, CH_UPDATES)
             .setSmallIcon(R.drawable.ic_notif)
             .setColor(ACCENT)
-            .setContentTitle(tr("Nová verze Akvárka ${v.versionName}", "New Akvárko version ${v.versionName}"))
+            .setContentTitle(tr("Nová verze Akvárka ${v.versionName}", "New Aquarko version ${v.versionName}"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)

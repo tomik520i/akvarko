@@ -15,9 +15,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 class AkvarkoApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val accountRefreshed = AtomicBoolean(false)
+
+    /** Jednou za běh appky (při otevření UI) načte stav účtu ze serveru – chyby sítě ignoruje. */
+    fun refreshAccountOnce() {
+        if (!accountRefreshed.compareAndSet(false, true)) return
+        appScope.launch { AppGraph.api.refreshAccount(0) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -35,8 +43,10 @@ class AkvarkoApp : Application() {
             @Deprecated("Deprecated in Java") override fun onLowMemory() = Unit
         })
         Notifications.createChannels(this)
+        appScope.launch { AppGraph.settings.clearLegacyAdmin() }
         CommunitySync.start(this, appScope)
         PollWorker.schedulePeriodic(this)
         appScope.launch { FeedScheduler.rescheduleAll(this@AkvarkoApp) }
+        cz.opicebot.akvarko.data.TankShare.pullAsync(this, force = true)
     }
 }

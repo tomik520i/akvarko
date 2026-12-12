@@ -152,7 +152,7 @@ fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> 
             Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         when (tab) {
-            0 -> StockTab(stock, onAddFish, onOpenSpecies) { e, c -> scope.launch { AquariumActions.setCount(e, c) } }
+            0 -> StockTab(a, stock, onAddFish, onOpenSpecies) { e, c -> scope.launch { AquariumActions.setCount(e, c) } }
             1 -> FeedTab(a, feedTimes, log, items)
             2 -> CompatTab(a, report, items, onOpenSpecies)
         }
@@ -221,7 +221,7 @@ private fun HeaderCard(a: Aquarium, report: Report, items: List<StockItem>, last
 // ------------------------------------------------------------------ Osádka
 
 @Composable
-private fun StockTab(stock: List<StockEntry>, onAddFish: () -> Unit, onOpenSpecies: (String) -> Unit, onCount: (StockEntry, Int) -> Unit) {
+private fun StockTab(a: Aquarium, stock: List<StockEntry>, onAddFish: () -> Unit, onOpenSpecies: (String) -> Unit, onCount: (StockEntry, Int) -> Unit) {
     var removing by remember { mutableStateOf<StockEntry?>(null) }
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (stock.isEmpty()) {
@@ -256,6 +256,7 @@ private fun StockTab(stock: List<StockEntry>, onAddFish: () -> Unit, onOpenSpeci
                 Text(tr("Přidat rybu / krevetku / šneka", "Add fish / shrimp / snail"), fontWeight = FontWeight.SemiBold)
             }
         }
+        item(key = "family") { FamilyCard(a.id, a.name) }
     }
     removing?.let { e ->
         AlertDialog(

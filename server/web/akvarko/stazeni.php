@@ -14,7 +14,7 @@ akv_page_start(t('Stažení a návod k instalaci', 'Download and installation gu
 ) ?></p>
 <p class="android-note"><?= fa('apple', 'brands') ?> <?= t(
     'Akvárko je jen pro Android. Verzi pro iPhone a iPad (iOS) bohužel zatím nezvládáme.',
-    'Akvárko is Android-only. Sadly we can’t make an iPhone/iPad (iOS) version yet.'
+    'Aquarko is Android-only. Sadly we can’t make an iPhone/iPad (iOS) version yet.'
 ) ?></p>
 
 <?php if ($v && !empty($v['apk'])): ?>
@@ -22,7 +22,7 @@ akv_page_start(t('Stažení a návod k instalaci', 'Download and installation gu
     <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
       <img src="/akvarko/assets/logo.svg" alt="" width="64" height="64" style="filter:drop-shadow(0 4px 10px #0006)">
       <div style="flex:1;min-width:200px">
-        <h3 style="font-size:22px">Akvárko <?= h($v['versionName'] ?? '') ?></h3>
+        <h3 style="font-size:22px"><?= h(t('Akvárko', 'Aquarko')) ?> <?= h($v['versionName'] ?? '') ?></h3>
         <p><?= t('Vydáno', 'Released') ?> <?= h($v['date'] ?? '') ?> · Android 8.0+<?= !empty($v['sizeMb']) ? ' · ' . h(akv_num((float)$v['sizeMb'])) . ' MB' : '' ?></p>
       </div>
       <a class="btn big" href="<?= h($v['apk']) ?>" download><?= fa('download') ?> <?= t('Stáhnout akvarko.apk', 'Download akvarko.apk') ?></a>
@@ -55,7 +55,7 @@ akv_page_start(t('Stažení a návod k instalaci', 'Download and installation gu
       <tr><td><b>12, 12L</b><br><span class="muted">2021</span></td><td><span class="lvl ok"><?= t('Plně', 'Full') ?></span></td><td><?= t('Vše, sklo je rozmazané, ale bez lomu světla.', 'Everything; the glass is blurred but without refraction.') ?></td></tr>
       <tr><td><b>8.0 – 11</b><br><span class="muted">2017 – 2020</span></td><td><span class="lvl ok"><?= t('Plně', 'Full') ?></span></td><td><?= t('Všechny funkce, sklo je zjednodušené (matné). Připomínky fungují stejně.', 'All features; the glass is simplified (frosted). Reminders work the same.') ?></td></tr>
       <tr><td><b><?= t('7.1 a starší', '7.1 and older') ?></b></td><td><span class="lvl bad"><?= t('Ne', 'No') ?></span></td><td><?= t('Appku nepůjde nainstalovat (Android ohlásí chybu při analýze balíčku).', 'The app can’t be installed (Android reports a package parsing error).') ?></td></tr>
-      <tr><td><b>iPhone / iPad</b><br><span class="muted">iOS</span></td><td><span class="lvl bad"><?= t('Ne', 'No') ?></span></td><td><?= t('Pro iOS verzi nemáme – Akvárko je jen pro Android.', 'There is no iOS version – Akvárko is Android-only.') ?></td></tr>
+      <tr><td><b>iPhone / iPad</b><br><span class="muted">iOS</span></td><td><span class="lvl bad"><?= t('Ne', 'No') ?></span></td><td><?= t('Pro iOS verzi nemáme – Akvárko je jen pro Android.', 'There is no iOS version – Aquarko is Android-only.') ?></td></tr>
     </tbody>
   </table>
   <p class="muted" style="margin-top:12px;font-size:14px"><?= t(
@@ -88,11 +88,11 @@ akv_page_start(t('Stažení a návod k instalaci', 'Download and installation gu
   ) ?></li>
   <li><?= t(
       '<b>Otevři Akvárko a povol notifikace</b> – bez nich ti nepřijdou připomínky krmení.',
-      '<b>Open Akvárko and allow notifications</b> – without them you won’t get feeding reminders.'
+      '<b>Open Aquarko and allow notifications</b> – without them you won’t get feeding reminders.'
   ) ?></li>
   <li><?= t(
       '<b>Vypni optimalizaci baterie pro Akvárko</b> (appka tě na to v Nastavení upozorní). Hlavně u telefonů Xiaomi, Huawei, Honor, Oppo a Samsung – jinak systém může připomínky „uspat“.',
-      '<b>Turn off battery optimisation for Akvárko</b> (the app will remind you in Settings). Especially on Xiaomi, Huawei, Honor, Oppo and Samsung phones – otherwise the system may put reminders to sleep.'
+      '<b>Turn off battery optimisation for Aquarko</b> (the app will remind you in Settings). Especially on Xiaomi, Huawei, Honor, Oppo and Samsung phones – otherwise the system may put reminders to sleep.'
   ) ?></li>
   <li><?= t(
       '<b>Hotovo!</b> Založ si akvárium, přidej ryby a nastav časy krmení.',
@@ -104,15 +104,15 @@ akv_page_start(t('Stažení a návod k instalaci', 'Download and installation gu
 <div class="grid">
   <div class="card"><h3>Xiaomi · Redmi · POCO</h3><p><?= t(
       'Nastavení → Aplikace → Akvárko → zapni <b>Autostart</b> a u <b>Spořiče baterie</b> zvol <b>Bez omezení</b>.',
-      'Settings → Apps → Akvárko → turn on <b>Autostart</b> and set <b>Battery saver</b> to <b>No restrictions</b>.'
+      'Settings → Apps → Aquarko → turn on <b>Autostart</b> and set <b>Battery saver</b> to <b>No restrictions</b>.'
   ) ?></p></div>
   <div class="card"><h3>Samsung</h3><p><?= t(
       'Nastavení → Péče o zařízení → Baterie → <b>Limity využití na pozadí</b> → Akvárko přidej mezi <b>Nikdy neuspávané aplikace</b>.',
-      'Settings → Device care → Battery → <b>Background usage limits</b> → add Akvárko to <b>Never sleeping apps</b>.'
+      'Settings → Device care → Battery → <b>Background usage limits</b> → add Aquarko to <b>Never sleeping apps</b>.'
   ) ?></p></div>
   <div class="card"><h3>Huawei · Honor</h3><p><?= t(
       'Nastavení → Baterie → Spuštění aplikací → Akvárko → <b>Spravovat ručně</b> a zapni všechny tři přepínače.',
-      'Settings → Battery → App launch → Akvárko → <b>Manage manually</b> and turn on all three switches.'
+      'Settings → Battery → App launch → Aquarko → <b>Manage manually</b> and turn on all three switches.'
   ) ?></p></div>
 </div>
 
@@ -125,7 +125,7 @@ akv_page_start(t('Stažení a návod k instalaci', 'Download and installation gu
 <h2><?= t('Odinstalace', 'Uninstalling') ?></h2>
 <p><?= t(
     'Dlouze podrž ikonu Akvárka → <b>Odinstalovat</b>. Pokud chceš smazat i data na serveru (zprávy, nápady, sdílená akvária), použij nejdřív v appce <b>Nastavení → Smazat účet</b>.',
-    'Long-press the Akvárko icon → <b>Uninstall</b>. To delete your data on the server too (messages, ideas, shared aquariums), first use <b>Settings → Delete account</b> in the app.'
+    'Long-press the Aquarko icon → <b>Uninstall</b>. To delete your data on the server too (messages, ideas, shared aquariums), first use <b>Settings → Delete account</b> in the app.'
 ) ?></p>
 
 <div class="note"><?= t(

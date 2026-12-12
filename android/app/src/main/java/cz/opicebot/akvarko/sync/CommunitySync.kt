@@ -21,21 +21,23 @@ import java.time.Instant
  * Nahrává složení akvárií na server – JEN když uživatel v Nastavení zapne „Přispívat do komunitní mapy“
  * nebo „Zobrazovat akvária na webu“. Vypnutí obou pošle Nastavení rovnou a server nahraná data smaže.
  * Změny se sbírají a posílají nejdřív po 8 s klidu, ať se při úpravách neposílá každý klik.
+ * Do komunitní mapy smí přispívat jen ověřený účet – bez ověření se posílá share=false.
+ * Při změně účtu (přihlášení / odhlášení) se data nahrají znovu pod nový účet.
  */
 object CommunitySync {
     private const val TAG = "CommunitySync"
     private const val DAY = 86_400_000L
 
-    private data class Snapshot(val share: Boolean, val web: Boolean, val payload: List<SyncAquarium>)
+    private data class Snapshot(val share: Boolean, val web: Boolean, val payload: List<SyncAquarium>, val account: Long)
 
     @OptIn(FlowPreview::class)
     fun start(context: Context, scope: CoroutineScope) {
         val dao = AppGraph.dao
-        val sharing = AppGraph.settings.flow.map { it.shareStats to it.webSync }.distinctUntilChanged()
+        val sharing = AppGraph.settings.flow.map { Triple(it.shareStats && it.verified, it.webSync, it.userId) }.distinctUntilChanged()
         var wasOn = false
         scope.launch {
-            combine(sharing, dao.observeAll(), dao.observeAllStock(), dao.observeFedLog()) { (share, web), aquariums, stock, fed ->
-                if (!share && !web) return@combine Snapshot(false, false, emptyList())
+            combine(sharing, dao.observeAll(), dao.observeAllStock(), dao.observeFedLog()) { (share, web, account), aquariums, stock, fed ->
+                if (!share && !web) return@combine Snapshot(false, false, emptyList(), account)
                 val now = System.currentTimeMillis()
                 Snapshot(share, web, aquariums.map { a ->
                     val entries = stock.filter { it.aquariumId == a.id }
@@ -53,7 +55,7 @@ object CommunitySync {
                         lastFedAt = fedTimes.maxOrNull()?.let { Instant.ofEpochMilli(it).toString() },
                         stock = entries.map { it.speciesId to it.count },
                     )
-                })
+                }, account)
             }
                 .distinctUntilChanged()
                 .debounce(8_000)

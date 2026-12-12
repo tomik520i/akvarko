@@ -7,7 +7,7 @@
   const byId = Object.fromEntries(species.map(s => [s.id, s]));
   const num = n => { const s = String(Math.round(n * 10) / 10); return en ? s : s.replace('.', ','); };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const img = id => `/akvarko/media/species/${encodeURIComponent(id)}.webp`;
+  const img = id => (byId[id] && byId[id].img) || `/akvarko/media/species/${encodeURIComponent(id)}.webp`;
   const fa = (n, extra = '') => `<i class="fa-solid fa-${n}${extra ? ' ' + extra : ''}" aria-hidden="true"></i>`;
   const isFish = s => s.kind === 'fish';
 

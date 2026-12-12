@@ -20,6 +20,13 @@ function akv_config(): array
     return $cfg;
 }
 
+/** Veřejná adresa webu bez lomítka na konci (odkazy v e-mailech a z appky). */
+function akv_base_url(): string
+{
+    $c = akv_config();
+    return rtrim((string)($c['base_url'] ?? $c['public_url'] ?? 'https://opicebot.cz/akvarko'), '/');
+}
+
 function akv_db(): PDO
 {
     static $pdo = null;

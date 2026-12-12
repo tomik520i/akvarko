@@ -18,16 +18,20 @@ object AppGraph {
         private set
     lateinit var api: Api
         private set
+    lateinit var appContext: Context
+        private set
 
     fun init(context: Context) {
         if (initialized) return
         synchronized(this) {
             if (initialized) return
             val app = context.applicationContext
+            appContext = app
             db = AppDatabase.create(app)
             species = SpeciesRepository(app)
             settings = SettingsStore(app)
             api = Api(settings)
+            cz.opicebot.akvarko.data.TankShare.init(app)
             initialized = true
         }
     }

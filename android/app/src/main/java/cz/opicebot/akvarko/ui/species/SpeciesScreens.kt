@@ -51,6 +51,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Lock
+import cz.opicebot.akvarko.data.adminSpeciesQueue
 import cz.opicebot.akvarko.ui.glass.GlassButton
 import cz.opicebot.akvarko.ui.glass.GlassCard
 import cz.opicebot.akvarko.ui.glass.GlassIconButton
@@ -111,6 +117,13 @@ fun SpeciesRow(s: Species, onClick: () -> Unit, trailing: (@Composable () -> Uni
             Column(Modifier.weight(1f)) {
                 Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(s.latin, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.community) {
+                    Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CommunityBadge(s)
+                        Spacer(Modifier.width(8.dp))
+                        RatingLine(s)
+                    }
+                }
                 Text(
                     "${fmt(s.tMin)}–${fmt(s.tMax)} °C · ${fmt(s.size)} cm · " + tr("od", "from") + " ${s.vol} l" + if (s.school > 0 && s.isFish) " · " + tr("hejno", "group") + " ${s.school}+" else "",
                     style = MaterialTheme.typography.labelSmall,
@@ -124,45 +137,100 @@ fun SpeciesRow(s: Species, onClick: () -> Unit, trailing: (@Composable () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeciesListScreen(onOpen: (String) -> Unit) {
+fun SpeciesListScreen(onOpen: (String) -> Unit, onAdd: () -> Unit = {}, onQueue: () -> Unit = {}) {
     var query by rememberSaveable { mutableStateOf("") }
+    var byRating by rememberSaveable { mutableStateOf(false) }
     val repo = AppGraph.species
-    val results = remember(query) { repo.search(query) }
+    val data by repo.state.collectAsStateWithLifecycle()
+    val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    val verified = settings?.verified == true
+    val admin = settings?.isAdmin == true
+    val found = remember(query, data) { data.search(query) }
+    val hasCommunity = remember(data) { data.community.isNotEmpty() }
+    val results = if (byRating && hasCommunity) {
+        remember(found) { found.filter { it.community }.sortedWith(compareByDescending<Species> { it.rating ?: -1.0 }.thenByDescending { it.ratings }.thenBy { it.name }) }
+    } else found
+    var queueCount by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(Unit) { repo.refreshIfStale() }
+    LaunchedEffect(admin) {
+        queueCount = if (admin) runCatching { AppGraph.api.adminSpeciesQueue().total }.getOrNull() else null
+    }
 
     GlassPage(title = tr("Databáze ryb", "Species")) {
         SpeciesSearchField(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        if (results.isEmpty()) {
-            EmptyState(Icons.Rounded.SearchOff, tr("Nic nenalezeno", "Nothing found"), tr("Zkus jiný název – český, anglický nebo latinský.", "Try another name – English, Czech or Latin."))
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalNavInset.current + 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (query.isBlank()) {
-                    repo.groups.forEach { g ->
-                        item(key = "h-$g") { SectionTitle(groupName(g)) }
-                        items(results.filter { it.group == g }, key = { it.id }) { s -> SpeciesRow(s, { onOpen(s.id) }) }
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalNavInset.current + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "add") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GlassButton(onClick = onAdd, enabled = verified, tint = MaterialTheme.colorScheme.primary) {
+                            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                            Text(tr("Přidat druh do knihovny", "Add a species to the library"))
+                        }
                     }
-                } else {
-                    items(results, key = { it.id }) { s -> SpeciesRow(s, { onOpen(s.id) }) }
+                    if (!verified && settings != null) VerifyHintOnOcean()
+                    if (admin) {
+                        GlassButton(onClick = onQueue) {
+                            Icon(Icons.Rounded.AdminPanelSettings, null, Modifier.size(18.dp))
+                            Text(tr("Ke schválení", "To review") + (queueCount?.let { " ($it)" } ?: ""))
+                        }
+                    }
+                    if (hasCommunity) {
+                        GlassSegmented(
+                            listOf(tr("Podle skupin", "By group"), tr("Komunitní podle hodnocení", "Community by rating")),
+                            if (byRating) 1 else 0, { byRating = it == 1 },
+                        )
+                    }
                 }
-                item {
+            }
+            if (results.isEmpty()) {
+                item(key = "empty") {
                     Text(
-                        tr("Údaje jsou orientační. Fotky: Wikimedia Commons (autoři a licence v detailu).", "The data is indicative. Photos: Wikimedia Commons (authors and licences in the detail)."),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = OnOceanMuted,
-                        modifier = Modifier.padding(top = 12.dp, start = 6.dp),
+                        if (byRating) tr("Zatím žádné komunitní druhy.", "No community species yet.")
+                        else tr("Nic nenalezeno. Zkus jiný název – český, anglický nebo latinský.", "Nothing found. Try another name – English, Czech or Latin."),
+                        style = MaterialTheme.typography.bodyMedium, color = OnOceanMuted, modifier = Modifier.padding(top = 24.dp, start = 6.dp),
                     )
                 }
+            } else if (query.isBlank() && !byRating) {
+                data.groups.forEach { g ->
+                    item(key = "h-$g") { SectionTitle(groupName(g)) }
+                    items(results.filter { it.group == g }, key = { it.id }) { s -> SpeciesRow(s, { onOpen(s.id) }) }
+                }
+            } else {
+                items(results, key = { it.id }) { s -> SpeciesRow(s, { onOpen(s.id) }) }
+            }
+            item {
+                Text(
+                    tr("Údaje jsou orientační. Fotky: Wikimedia Commons (autoři a licence v detailu). Komunitní druhy přidávají uživatelé.", "The data is indicative. Photos: Wikimedia Commons (authors and licences in the detail). Community species are added by users."),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = OnOceanMuted,
+                    modifier = Modifier.padding(top = 12.dp, start = 6.dp),
+                )
             }
         }
     }
 }
 
+@Composable
+private fun VerifyHintOnOcean() {
+    Row(Modifier.padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Lock, null, Modifier.size(14.dp), tint = OnOceanMuted)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            tr("Přidávat druhy mohou ověřené účty: Nastavení → Účet.", "Only verified accounts can add species: Settings → Account."),
+            style = MaterialTheme.typography.bodySmall, color = OnOceanMuted,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (String) -> Unit = {}) {
-    val s = AppGraph.species[speciesId]
+fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (String) -> Unit = {}, onEdit: (String) -> Unit = {}) {
+    val data by AppGraph.species.state.collectAsStateWithLifecycle()
+    val s = data[speciesId]
     val context = LocalContext.current
     GlassPage(
         title = s?.shortName ?: tr("Druh", "Species"),
@@ -197,6 +265,13 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
                     Text(s.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    if (s.community) {
+                        Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CommunityBadge(s)
+                            Spacer(Modifier.width(8.dp))
+                            RatingLine(s)
+                        }
+                    }
                     Text(s.latin, style = MaterialTheme.typography.titleMedium, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val aka = (if (AppLang.isEn) listOf(s.cz) else emptyList()) + s.aka
                     if (aka.isNotEmpty()) {
@@ -254,6 +329,7 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
                     }
                 }
             }
+            SpeciesCommunityLibrary(s, onEdit = { onEdit(s.id) }, onRemoved = onBack)
             SpeciesCommunitySection(s, onOpenSpecies)
         }
     }

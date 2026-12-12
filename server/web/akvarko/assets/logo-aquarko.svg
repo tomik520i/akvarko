@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 76" role="img" aria-label="Aquarko">
+  <defs>
+    <linearGradient id="aqWord" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4fc3d4"/>
+      <stop offset="1" stop-color="#0f8fa1"/>
+    </linearGradient>
+    <linearGradient id="aqShine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- ikona (stejná jako logo.svg) -->
+  <g transform="translate(4 4) scale(1.06)">
+    <rect x="4" y="10" width="56" height="44" rx="10" fill="#0f7c8c"/>
+    <path d="M4 26c10-5 18 5 28 0s18-5 28 0v18a10 10 0 0 1-10 10H14A10 10 0 0 1 4 44z" fill="#4fc3d4"/>
+    <path d="M20 34c6-7 18-7 24 0-6 7-18 7-24 0z" fill="#ffb74d"/>
+    <path d="M44 34l7-6v12z" fill="#ffb74d"/>
+    <circle cx="25" cy="33" r="1.8" fill="#12303a"/>
+    <circle cx="16" cy="20" r="2" fill="#e0f7fa"/>
+    <circle cx="12" cy="15" r="1.3" fill="#e0f7fa"/>
+    <rect x="4" y="10" width="56" height="22" rx="10" fill="url(#aqShine)"/>
+  </g>
+  <!-- název -->
+  <text x="84" y="53" font-family="Nunito, 'Segoe UI Rounded', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+        font-size="42" font-weight="800" letter-spacing="-0.5" fill="url(#aqWord)">Aquarko</text>
+  <circle cx="274" cy="21" r="3.2" fill="#ffb74d"/>
+  <circle cx="283" cy="12" r="2" fill="#4fc3d4" opacity=".8"/>
+</svg>

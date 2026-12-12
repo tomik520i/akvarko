@@ -18,11 +18,38 @@ const AKV_IDEA_SORTS = [
     'active' => ['Živé diskuze', 'Active', 'comments'],
 ];
 
-/** Seznam nápadů. $status: open | all | new | planned | progress | done | declined */
-function akv_ideas_list(PDO $db, string $sort, string $status, string $q, bool $withHidden, int $limit = 50, int $offset = 0): array
+const AKV_CONTENT_LANGS = ['cs', 'en'];
+
+/**
+ * Jazyky komunitních příspěvků z parametru „langs“ („cs“, „en“, „cs,en“).
+ * Chybí-li nebo je neplatný → jen jazyk požadavku (výchozí „nemíchat“).
+ */
+function akv_req_langs(?string $raw = null): array
+{
+    $raw ??= isset($_GET['langs']) && is_string($_GET['langs']) ? $_GET['langs'] : '';
+    $out = [];
+    foreach (explode(',', strtolower($raw)) as $l) {
+        $l = trim($l);
+        if (in_array($l, AKV_CONTENT_LANGS, true)) {
+            $out[$l] = true;
+        }
+    }
+    return $out ? array_keys($out) : [akv_lang()];
+}
+
+/**
+ * Seznam nápadů. $status: open | all | new | planned | progress | done | declined
+ * $langs: jazyky nápadů (['cs'], ['en'], ['cs','en']); prázdné pole = bez filtru (všechny jazyky).
+ */
+function akv_ideas_list(PDO $db, string $sort, string $status, string $q, bool $withHidden, int $limit = 50, int $offset = 0, array $langs = []): array
 {
     $where = [];
     $args = [];
+    $langs = array_values(array_intersect(AKV_CONTENT_LANGS, $langs));
+    if ($langs && count($langs) < count(AKV_CONTENT_LANGS)) {
+        $where[] = 'i.lang IN (' . implode(',', array_fill(0, count($langs), '?')) . ')';
+        array_push($args, ...$langs);
+    }
     if (!$withHidden) {
         $where[] = 'i.is_hidden = 0';
     }

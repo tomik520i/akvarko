@@ -4,10 +4,10 @@ require __DIR__ . '/_lib/bootstrap.php';
 require __DIR__ . '/_lib/layout.php';
 require __DIR__ . '/_lib/community.php';
 
-$species = json_decode((string)@file_get_contents(__DIR__ . '/media/species.json'), true) ?: [];
+$species = akv_web_species(); // vestavěné + komunitní druhy (akv_species_all())
 $groups = [];
 foreach ($species as $s) {
-    $groups[$s['group']][] = $s;
+    $groups[$s['group'] ?? '?'][] = $s;
 }
 $en = akv_lang() === 'en';
 akv_page_start(t('Komunitní mapa soužití', 'Community map of tank mates'), 'mapa', false, ['mapa.js']);
@@ -77,9 +77,10 @@ akv_page_start(t('Komunitní mapa soužití', 'Community map of tank mates'), 'm
 <script type="application/json" id="map-data"><?= json_encode([
     'lang' => akv_lang(),
     'species' => array_map(fn($s) => [
-        'id' => $s['id'], 'name' => akv_species_name($s), 'latin' => $s['latin'], 'group' => akv_group_name($s['group']),
+        'id' => $s['id'], 'name' => akv_species_name($s), 'latin' => $s['latin'], 'group' => akv_group_name((string)($s['group'] ?? '')),
+        'img' => akv_species_img($s),
         'kind' => $s['kind'] ?? 'fish', 'tMin' => $s['tMin'], 'tMax' => $s['tMax'], 'phMin' => $s['phMin'], 'phMax' => $s['phMax'],
-        'size' => $s['size'], 'vol' => $s['vol'], 'temper' => $s['temper'] ?? 'P', 'school' => $s['school'] ?? 0,
+        'size' => $s['size'] ?? 5, 'vol' => $s['vol'] ?? 50, 'temper' => $s['temper'] ?? 'P', 'school' => $s['school'] ?? 0,
         'nip' => !empty($s['nip']), 'longFins' => !empty($s['longFins']), 'pred' => $s['pred'] ?? 0,
         'shrimp' => $s['shrimp'] ?? 0, 'snails' => !empty($s['snails']), 'males' => !empty($s['males']),
     ], $species),

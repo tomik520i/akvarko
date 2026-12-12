@@ -1,11 +1,32 @@
 package cz.opicebot.akvarko.data
 
 import android.content.Context
+import android.util.Log
+import cz.opicebot.akvarko.AppGraph
 import cz.opicebot.akvarko.i18n.AppLang
 import cz.opicebot.akvarko.i18n.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import java.io.File
 import java.text.Normalizer
+import kotlin.math.roundToInt
 
 @Serializable
 data class Species(
@@ -36,6 +57,12 @@ data class Species(
     val dietEn: String = "",
     val note: String = "",
     val noteEn: String = "",
+    // ---- komunitní knihovna (vestavěné druhy mají výchozí hodnoty)
+    val community: Boolean = false,     // přidal ho uživatel appky
+    val status: String = "",            // community | approved (u komunitních)
+    val sources: String = "",           // odkud autor čerpal (veřejné)
+    val rating: Double? = null,         // věrohodnost údajů – průměr 1–5, null = zatím nehodnoceno
+    val ratings: Int = 0,               // počet hodnocení
 ) {
     /** Název v jazyce appky. */
     val name get() = if (AppLang.isEn && en.isNotBlank()) en else cz
@@ -48,6 +75,9 @@ data class Species(
     val isShrimp get() = kind == "shrimp"
     val isSnail get() = kind == "snail"
     val isAmphibian get() = kind == "amphibian"
+
+    /** Komunitní druh, který admin už schválil. */
+    val isApproved get() = community && status == "approved"
 
     val temperLabel
         get() = when (temper) {
@@ -63,28 +93,33 @@ data class Species(
         }
 }
 
-/** Vestavěná databáze druhů (assets/species.json). */
-class SpeciesRepository(context: Context) {
-    private val json = Json { ignoreUnknownKeys = true }
+/**
+ * Neměnný snímek knihovny druhů: vestavěné (s opravami ze serveru) + komunitní.
+ * Každá změna vytvoří nový snímek, takže `StateFlow` vždy pošle novou hodnotu.
+ */
+class SpeciesData internal constructor(
+    /** Vestavěné → komunitní (skryté komunitní druhy tu nejsou). */
+    val all: List<Species>,
+    /** Komunitní druhy, které server skryl nebo smazal, ale v mých akváriích pořád jsou. */
+    private val retired: Map<String, Species>,
+    /** Kdy se naposledy podařilo stáhnout katalog (0 = nikdy). */
+    val fetchedAt: Long,
+    /** Druhy, které jsem do knihovny přidal já. */
+    val mine: Set<String>,
+) {
+    val byId: Map<String, Species> = all.associateBy { it.id }
+    val groups: List<String> = all.map { it.group }.distinct()
+    val community: List<Species> get() = all.filter { it.community }
 
-    val all: List<Species> by lazy {
-        val text = context.assets.open("species.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-        json.decodeFromString<List<Species>>(text)
-    }
-
-    private val byId: Map<String, Species> by lazy { all.associateBy { it.id } }
+    operator fun get(id: String): Species? = byId[id] ?: retired[id]
 
     private val searchIndex: Map<String, String> by lazy {
-        all.associate { s -> s.id to normalize((listOf(s.cz, s.en, s.latin) + s.aka).filter { it.isNotBlank() }.joinToString(" | ")) }
+        all.associate { s -> s.id to SpeciesRepository.normalize((listOf(s.cz, s.en, s.latin) + s.aka).filter { it.isNotBlank() }.joinToString(" | ")) }
     }
-
-    operator fun get(id: String): Species? = byId[id]
-
-    val groups: List<String> by lazy { all.map { it.group }.distinct() }
 
     /** Vyhledávání bez diakritiky, s tolerancí jednoho překlepu u delších slov. */
     fun search(query: String): List<Species> {
-        val q = normalize(query).trim()
+        val q = SpeciesRepository.normalize(query).trim()
         if (q.isEmpty()) return all
         val words = q.split(' ').filter { it.isNotBlank() }
         val scored = all.mapNotNull { s ->
@@ -95,7 +130,7 @@ class SpeciesRepository(context: Context) {
                     hay.startsWith(w) -> 100
                     hay.contains(" $w") || hay.contains("($w") -> 60
                     hay.contains(w) -> 40
-                    w.length >= 4 && hay.split(' ', '|', '(', ')').any { t -> t.length >= 3 && levenshtein(t, w) <= 1 } -> 20
+                    w.length >= 4 && hay.split(' ', '|', '(', ')').any { t -> t.length >= 3 && SpeciesRepository.levenshtein(t, w) <= 1 } -> 20
                     else -> return@mapNotNull null
                 }
             }
@@ -103,11 +138,256 @@ class SpeciesRepository(context: Context) {
         }
         return scored.sortedWith(compareByDescending<Pair<Species, Int>> { it.second }.thenBy { it.first.name }).map { it.first }
     }
+}
+
+/** Co si appka pamatuje z katalogu v souboru (funguje i offline). */
+@Serializable
+private data class CatalogCache(
+    val fetchedAt: Long = 0,
+    val version: String? = null,
+    val species: List<Species> = emptyList(),
+    val overrides: Map<String, JsonObject> = emptyMap(),
+    val retired: List<Species> = emptyList(),
+    val mine: List<String> = emptyList(),
+)
+
+/**
+ * Knihovna druhů = vestavěná databáze (assets/species.json) + komunitní katalog ze serveru
+ * (`GET species/catalog`): schválené opravy se aplikují na vestavěné druhy, komunitní druhy se přidají na konec.
+ * Katalog se drží v souboru, takže appka funguje i offline. Synchronní přístupy (`all`, `get`, `search`, `groups`)
+ * vždy čtou aktuální snímek, obrazovky můžou poslouchat [state].
+ */
+class SpeciesRepository(context: Context) {
+    private val app = context.applicationContext
+    private val cacheFile get() = File(app.filesDir, CACHE_FILE)
+    private val mutex = Mutex()
+    @Volatile private var cache = CatalogCache()
+    @Volatile private var lastAttempt = 0L
+
+    private val builtin: List<Species> by lazy {
+        val text = app.assets.open("species.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        json.decodeFromString<List<Species>>(text)
+    }
+    private val builtinIds: Set<String> by lazy { builtin.map { it.id }.toSet() }
+
+    private val _state: MutableStateFlow<SpeciesData> by lazy {
+        cache = readCache()
+        MutableStateFlow(build(cache))
+    }
+
+    /** Aktuální knihovna – po obnovení katalogu nebo vlastní změně přijde nový snímek. */
+    val state: StateFlow<SpeciesData> get() = _state
+
+    val all: List<Species> get() = _state.value.all
+    val groups: List<String> get() = _state.value.groups
+    operator fun get(id: String): Species? = _state.value[id]
+    fun search(query: String): List<Species> = _state.value.search(query)
+
+    /** Je to vestavěný druh (ne komunitní)? */
+    fun isBuiltin(id: String): Boolean = id in builtinIds
+
+    /** Přidal jsem tenhle druh já? */
+    fun isMine(id: String): Boolean = id in _state.value.mine
+
+    /** Stáhne katalog, pokud je starší než [maxAgeMs]. Neúspěch nevadí – zůstane poslední uložený. */
+    suspend fun refreshIfStale(maxAgeMs: Long = 6 * 60 * 60 * 1000L): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - _state.value.fetchedAt < maxAgeMs) return false
+        if (now - lastAttempt < 2 * 60 * 1000L) return false // offline: nezkoušet při každém otevření
+        return refresh()
+    }
+
+    /** Stáhne katalog hned (po vlastních změnách). Vrací true, když se podařilo. */
+    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+        ensureLoaded() // načíst uložený katalog, ať se nepřepíše prázdným
+        lastAttempt = System.currentTimeMillis()
+        val catalog = try {
+            AppGraph.api.speciesCatalog()
+        } catch (e: Exception) {
+            Log.w(TAG, "catalog refresh failed: ${e.message}")
+            return@withContext false
+        }
+        // ids akvárií mimo zámek (Room) – kvůli tomu, které skryté druhy si nechat
+        val used = runCatching { AppGraph.dao.observeAllStock().first().map { it.speciesId }.toSet() }.getOrNull()
+        mutex.withLock {
+            val prev = cache
+            val fresh = catalog.species.mapNotNull { parseSpecies(it) }
+                .filter { it.id !in builtinIds }
+                .distinctBy { it.id }
+                .map { it.copy(community = true, status = it.status.ifBlank { "community" }) }
+            val freshIds = fresh.map { it.id }.toSet()
+            val mineFromServer = catalog.species.mapNotNull { o ->
+                val id = (o["id"] as? JsonPrimitive)?.contentOrNull
+                if (id != null && o["mine"]?.looseBool() == true) id else null
+            }
+            // druhy, které z katalogu zmizely (skryté / smazané): poslední kopii si necháme, pokud je mám v akváriu
+            val retired = (prev.species + prev.retired)
+                .filter { it.id !in freshIds && it.id !in builtinIds }
+                .distinctBy { it.id }
+                .filter { used == null || it.id in used }
+            val overrides = catalog.overrides.filterKeys { it in builtinIds }
+            cache = CatalogCache(
+                fetchedAt = System.currentTimeMillis(),
+                version = catalog.version,
+                species = fresh,
+                overrides = overrides,
+                retired = retired,
+                mine = (prev.mine + mineFromServer).distinct(),
+            )
+            writeCache(cache)
+            _state.value = build(cache)
+        }
+        true
+    }
+
+    /**
+     * Okamžitě uloží druh vrácený serverem (nový / upravený komunitní druh, nebo adminem opravený vestavěný)
+     * – ještě před dalším stažením katalogu, takže změna je vidět i bez připojení.
+     */
+    suspend fun putLocal(species: Species, mine: Boolean = false) = withContext(Dispatchers.IO) {
+        ensureLoaded()
+        if (species.id in builtinIds) {
+            mutex.withLock {
+                val o = jsonAll.encodeToJsonElement(Species.serializer(), species).jsonObject
+                    .filterKeys { it !in setOf("id", "community", "status", "rating", "ratings", "sources") }
+                cache = cache.copy(overrides = cache.overrides + (species.id to JsonObject(o)))
+                writeCache(cache)
+                _state.value = build(cache)
+            }
+            return@withContext
+        }
+        mutex.withLock {
+            val s = species.copy(community = true, status = species.status.ifBlank { "community" })
+            val list = cache.species.filter { it.id != s.id } + s
+            cache = cache.copy(
+                species = list,
+                retired = cache.retired.filter { it.id != s.id },
+                mine = if (mine) (cache.mine + s.id).distinct() else cache.mine,
+            )
+            writeCache(cache)
+            _state.value = build(cache)
+        }
+    }
+
+    /** Po hodnocení hvězdičkami: nový průměr a počet hned i v seznamu. */
+    suspend fun updateRating(id: String, rating: Double?, ratings: Int) = withContext(Dispatchers.IO) {
+        ensureLoaded()
+        mutex.withLock {
+            if (cache.species.none { it.id == id }) return@withLock
+            cache = cache.copy(species = cache.species.map { if (it.id == id) it.copy(rating = rating, ratings = ratings) else it })
+            writeCache(cache)
+            _state.value = build(cache)
+        }
+    }
+
+    /** Admin druh skryl / smazal: zmizí ze seznamu hned (kopie zůstane jen pro akvária). */
+    suspend fun removeLocal(id: String) = withContext(Dispatchers.IO) {
+        ensureLoaded()
+        mutex.withLock {
+            val s = cache.species.firstOrNull { it.id == id } ?: return@withLock
+            cache = cache.copy(species = cache.species.filter { it.id != id }, retired = cache.retired.filter { it.id != id } + s)
+            writeCache(cache)
+            _state.value = build(cache)
+        }
+    }
+
+    // ------------------------------------------------------------------ interní
+
+    private fun ensureLoaded(): SpeciesData = _state.value
+
+    private fun build(c: CatalogCache): SpeciesData {
+        val base = builtin.map { b -> c.overrides[b.id]?.let { applyOverride(b, it) } ?: b }
+        val community = c.species.filter { it.id !in builtinIds }.distinctBy { it.id }
+        val all = base + community
+        val ids = all.map { it.id }.toSet()
+        val retired = c.retired.filter { it.id !in ids }.associateBy { it.id }
+        return SpeciesData(all, retired, c.fetchedAt, c.mine.toSet())
+    }
+
+    private fun applyOverride(b: Species, o: JsonObject): Species = runCatching {
+        val merged = JsonObject(json.encodeToJsonElement(Species.serializer(), b).jsonObject + normalizeSpeciesJson(o).filterKeys { it != "id" })
+        json.decodeFromJsonElement(Species.serializer(), merged).copy(id = b.id, community = false)
+    }.getOrElse { b }
+
+    private fun readCache(): CatalogCache = runCatching {
+        val f = cacheFile
+        if (!f.exists()) CatalogCache() else json.decodeFromString<CatalogCache>(f.readText(Charsets.UTF_8))
+    }.getOrElse {
+        Log.w(TAG, "catalog cache unreadable: ${it.message}")
+        CatalogCache()
+    }
+
+    private fun writeCache(c: CatalogCache) {
+        runCatching {
+            val tmp = File(app.filesDir, "$CACHE_FILE.tmp")
+            tmp.writeText(json.encodeToString(CatalogCache.serializer(), c), Charsets.UTF_8)
+            if (!tmp.renameTo(cacheFile)) {
+                cacheFile.delete()
+                tmp.renameTo(cacheFile)
+            }
+        }.onFailure { Log.w(TAG, "catalog cache write failed: ${it.message}") }
+    }
 
     companion object {
+        private const val TAG = "SpeciesRepository"
+        private const val CACHE_FILE = "species_catalog.json"
+
+        /** Tolerantní JSON pro druhy (čísla v uvozovkách, null místo výchozí hodnoty…). */
+        internal val json = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            coerceInputValues = true
+            explicitNulls = false
+        }
+
+        /** I s výchozími hodnotami (oprava „nip: false“ musí přepsat vestavěné „true“). */
+        private val jsonAll = Json(json) { encodeDefaults = true }
+
+        private val BOOL_FIELDS = setOf("nip", "longFins", "snails", "males", "community", "mine")
+        private val NUM_FIELDS = setOf("tMin", "tMax", "phMin", "phMax", "size", "pred", "rating")
+        private val INT_FIELDS = setOf("vol", "school", "shrimp", "feed", "ratings")
+        private val STR_FIELDS = setOf("id", "latin", "cz", "en", "group", "kind", "temper", "layer", "diet", "dietEn", "note", "noteEn", "status", "sources")
+
+        /** Srovná typy polí druhu ze serveru (0/1 místo bool, čísla jako text, aka jako text…). */
+        fun normalizeSpeciesJson(o: JsonObject): JsonObject = buildJsonObject {
+            for ((k, v) in o) {
+                if (v is JsonNull) continue
+                when (k) {
+                    in BOOL_FIELDS -> put(k, JsonPrimitive(v.looseBool()))
+                    in NUM_FIELDS -> v.looseDouble()?.let { put(k, JsonPrimitive(it)) }
+                    in INT_FIELDS -> v.looseDouble()?.let { put(k, JsonPrimitive(it.roundToInt())) }
+                    in STR_FIELDS -> put(k, JsonPrimitive((v as? JsonPrimitive)?.contentOrNull ?: v.toString()))
+                    "aka" -> put(k, JsonArray(akaList(v).map { JsonPrimitive(it) }))
+                    else -> put(k, v)
+                }
+            }
+        }
+
+        /** Druh z JSON ze serveru; nesmyslná data → null (nikdy výjimka). */
+        fun parseSpecies(el: JsonElement?): Species? {
+            val o = el as? JsonObject ?: return null
+            return runCatching { json.decodeFromJsonElement(Species.serializer(), normalizeSpeciesJson(o)) }
+                .getOrNull()
+                ?.takeIf { it.id.isNotBlank() && it.cz.isNotBlank() }
+        }
+
+        private fun akaList(v: JsonElement): List<String> = when (v) {
+            is JsonArray -> v.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim() }
+            is JsonPrimitive -> v.contentOrNull?.split(',')?.map { it.trim() } ?: emptyList()
+            else -> emptyList()
+        }.filter { it.isNotEmpty() }
+
         fun normalize(s: String): String =
             Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
                 .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+
+        /** id druhu z latinského názvu – stejně jako server (ascii, malá písmena, ostatní znaky → „-“, max 64). */
+        fun slug(latin: String): String =
+            normalize(latin.trim())
+                .replace(Regex("[^a-z0-9]+"), "-")
+                .trim('-')
+                .take(64)
+                .trimEnd('-')
 
         fun levenshtein(a: String, b: String): Int {
             if (kotlin.math.abs(a.length - b.length) > 1) return 2
@@ -124,4 +404,20 @@ class SpeciesRepository(context: Context) {
             return dp[b.length]
         }
     }
+}
+
+/** true / 1 / "1" / "true" / "yes" → true. */
+internal fun JsonElement.looseBool(): Boolean {
+    val p = this as? JsonPrimitive ?: return false
+    p.booleanOrNull?.let { return it }
+    p.doubleOrNull?.let { return it != 0.0 }
+    return p.contentOrNull?.trim()?.lowercase() in setOf("true", "yes", "on")
+}
+
+/** Číslo i z textu („7,5“). */
+internal fun JsonElement.looseDouble(): Double? {
+    val p = this as? JsonPrimitive ?: return null
+    p.doubleOrNull?.let { return it }
+    p.booleanOrNull?.let { return if (it) 1.0 else 0.0 }
+    return p.contentOrNull?.trim()?.replace(',', '.')?.toDoubleOrNull()
 }

@@ -6,8 +6,9 @@ declare(strict_types=1);
 // /akvarko/admin/?u=123      -> konverzace s uživatelem 123
 
 require dirname(__DIR__) . '/_lib/bootstrap.php';
+require dirname(__DIR__) . '/_lib/web_auth.php';
+require dirname(__DIR__) . '/_lib/accounts.php';
 
-akv_session_start('akv_admin');
 header('X-Frame-Options: DENY');
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex');
@@ -17,15 +18,12 @@ $flash = null;
 
 function csrf(): string
 {
-    if (empty($_SESSION['csrf'])) {
-        $_SESSION['csrf'] = bin2hex(random_bytes(16));
-    }
-    return $_SESSION['csrf'];
+    return akv_web_csrf();
 }
 
 function csrf_ok(): bool
 {
-    return hash_equals(csrf(), (string)($_POST['csrf'] ?? ''));
+    return akv_web_csrf_ok();
 }
 
 function admin_page_start(string $title): void
@@ -37,11 +35,7 @@ function admin_page_start(string $title): void
 <link rel="icon" href="/akvarko/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/akvarko/assets/style.css?v=1"></head><body>
 <header class="top"><a class="brand" href="/akvarko/admin/"><img src="/akvarko/assets/logo.svg" alt="" width="32" height="32"> Akvárko admin</a>
-<?php if (!empty($_SESSION['admin_id'])): ?>
-<nav><a href="/akvarko/admin/">Schránka</a><a href="/akvarko/" target="_blank">Web</a>
-<form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="logout">
-<button class="btn small secondary" type="submit">Odhlásit (<?= h($_SESSION['admin_name'] ?? '') ?>)</button></form></nav>
-<?php endif; ?>
+<nav><a href="/akvarko/admin/">Schránka</a><a href="/akvarko/" target="_blank">Web</a><a href="/akvarko/ucet">Můj účet</a></nav>
 </header><main><?php
 }
 
@@ -52,59 +46,25 @@ function admin_page_end(): void
 
 $action = (string)($_POST['action'] ?? '');
 
-// ---------------------------------------------------------------- přihlášení
-if ($action === 'login') {
-    if (!csrf_ok()) {
-        $flash = ['err', 'Formulář vypršel, zkus to znovu.'];
-    } elseif (!akv_rate_ok('admin_login', akv_client_ip(), 10, 900)) {
-        $flash = ['err', 'Příliš mnoho pokusů, počkej 15 minut.'];
-    } else {
-        $st = $db->prepare('SELECT * FROM admins WHERE username = ?');
-        $st->execute([(string)($_POST['username'] ?? '')]);
-        $a = $st->fetch();
-        if ($a && password_verify((string)($_POST['password'] ?? ''), $a['password_hash'])) {
-            session_regenerate_id(true);
-            $_SESSION['admin_id'] = (int)$a['id'];
-            $_SESSION['admin_name'] = $a['username'];
-            $_SESSION['csrf'] = bin2hex(random_bytes(16));
-            $db->prepare('UPDATE admins SET last_login_at = ? WHERE id = ?')->execute([akv_now_utc(), $a['id']]);
-            header('Location: /akvarko/admin/');
-            exit;
-        }
-        $flash = ['err', 'Špatné jméno nebo heslo.'];
-    }
-}
-
-if (empty($_SESSION['admin_id'])) {
-    admin_page_start('Přihlášení');
-    ?>
-    <h1>Přihlášení</h1>
-    <?php if ($flash): ?><div class="flash <?= h($flash[0]) ?>"><?= h($flash[1]) ?></div><?php endif; ?>
-    <form method="post" class="card" style="max-width:420px">
-      <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="login">
-      <label for="u">Jméno</label><input id="u" type="text" name="username" autocomplete="username" required>
-      <label for="p">Heslo</label><input id="p" type="password" name="password" autocomplete="current-password" required>
-      <p style="margin-top:18px"><button class="btn" type="submit">Přihlásit</button></p>
-    </form>
-    <?php
-    admin_page_end();
+// ---------------------------------------------------------------- přístup: jen přihlášený admin (běžný účet s is_admin)
+$webAdmin = akv_web_admin();
+if (!$webAdmin) {
+    header('Location: /akvarko/ucet?next=admin', true, 303);
     exit;
 }
-
-$adminId = (int)$_SESSION['admin_id'];
+$adminId = (int)akv_admin_row($db, $webAdmin)['id'];
 
 // ---------------------------------------------------------------- akce
-if ($action !== '' && $action !== 'login') {
+if ($action !== '') {
     if (!csrf_ok()) {
         $flash = ['err', 'Formulář vypršel, zkus to znovu.'];
     } else {
         $uid = (int)($_POST['user_id'] ?? 0);
+        if ($uid === (int)$webAdmin['id'] && in_array($action, ['ban', 'delete'], true)) {
+            header('Location: /akvarko/admin/?u=' . $uid);
+            exit; // sám sebe admin nezablokuje ani nesmaže
+        }
         switch ($action) {
-            case 'logout':
-                $_SESSION = [];
-                session_destroy();
-                header('Location: /akvarko/admin/');
-                exit;
             case 'reply':
                 $body = akv_clean_text((string)($_POST['body'] ?? ''), 4000);
                 if ($body !== '') {
@@ -220,7 +180,7 @@ admin_page_start('Schránka');
 <?php if ($flash): ?><div class="flash <?= h($flash[0]) ?>"><?= h($flash[1]) ?></div><?php endif; ?>
 
 <?php if (!$threads): ?>
-  <div class="card"><p>Zatím žádné zprávy. 🐟</p></div>
+  <div class="card"><p>Zatím žádné zprávy.</p></div>
 <?php else: ?>
   <div class="card" style="padding:6px 12px">
   <table class="list">

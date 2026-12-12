@@ -25,17 +25,6 @@ CREATE TABLE IF NOT EXISTS admins (
     last_login_at   DATETIME     NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- přihlášení admina v mobilní appce (dlouhodobý token)
-CREATE TABLE IF NOT EXISTS admin_tokens (
-    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    admin_id        INT UNSIGNED NOT NULL,
-    token_hash      CHAR(64)     NOT NULL UNIQUE,
-    label           VARCHAR(100) NULL,
-    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    last_used_at    DATETIME     NULL,
-    CONSTRAINT fk_admin_tokens_admin FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 -- konverzace uživatel <-> admin (jedno vlákno na uživatele)
 CREATE TABLE IF NOT EXISTS messages (
     id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -190,3 +179,50 @@ CREATE TABLE IF NOT EXISTS web_sessions (
     KEY idx_user (user_id),
     CONSTRAINT fk_ws_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------- 0.3.0
+-- volitelný e-mail + heslo k účtu, ověřený e-mail = smí psát do komunity, admin = běžný účet s is_admin
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(190) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_pending VARCHAR(190) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at DATETIME NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin TINYINT(1) NOT NULL DEFAULT 0;
+-- e-mail jen ověřený (čekající je v email_pending), přezdívka unikátní bez ohledu na velikost písmen a diakritiku (collation)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON users (email);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_public_name ON users (public_name);
+
+-- přihlášení appky (víc zařízení jednoho účtu), původní users.token_hash platí dál
+CREATE TABLE IF NOT EXISTS user_tokens (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT UNSIGNED NOT NULL,
+    token_hash    CHAR(64)     NOT NULL UNIQUE,
+    label         VARCHAR(100) NULL,
+    created_at    DATETIME     NOT NULL,
+    last_used_at  DATETIME     NULL,
+    KEY idx_ut_user (user_id),
+    CONSTRAINT fk_ut_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- jednorázové odkazy z e-mailů (ověření adresy 24 h, obnova hesla 1 h), v DB jen otisk
+CREATE TABLE IF NOT EXISTS email_tokens (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT UNSIGNED NOT NULL,
+    kind          ENUM('verify','reset') NOT NULL,
+    email         VARCHAR(190) NOT NULL,
+    token_hash    CHAR(64)     NOT NULL UNIQUE,
+    created_at    DATETIME     NOT NULL,
+    expires_at    DATETIME     NOT NULL,
+    used_at       DATETIME     NULL,
+    KEY idx_et_user (user_id, kind),
+    KEY idx_et_expires (expires_at),
+    CONSTRAINT fk_et_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- admin už se nepřihlašuje zvlášť: řádek admins je napojený na účet (kvůli admin_id u komentářů a zpráv)
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS user_id INT UNSIGNED NULL UNIQUE;
+ALTER TABLE admins MODIFY password_hash VARCHAR(255) NULL;
+DROP TABLE IF EXISTS admin_tokens;
+
+-- jazyk nápadu (cs / en), výpisy jazyky nemíchají
+ALTER TABLE ideas ADD COLUMN IF NOT EXISTS lang CHAR(2) NOT NULL DEFAULT 'cs';
+CREATE INDEX IF NOT EXISTS idx_ideas_lang ON ideas (lang, is_hidden);

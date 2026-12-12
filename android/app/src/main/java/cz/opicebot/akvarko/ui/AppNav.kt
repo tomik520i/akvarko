@@ -1,5 +1,6 @@
 package cz.opicebot.akvarko.ui
 
+import cz.opicebot.akvarko.ui.play.PlayModeScreen
 import cz.opicebot.akvarko.i18n.tr
 import android.Manifest
 import android.os.Build
@@ -86,7 +87,9 @@ import cz.opicebot.akvarko.ui.ideas.NewIdeaScreen
 import cz.opicebot.akvarko.ui.messages.AdminThreadScreen
 import cz.opicebot.akvarko.ui.messages.MessagesScreen
 import cz.opicebot.akvarko.ui.settings.SettingsScreen
+import cz.opicebot.akvarko.ui.species.SpeciesAdminQueueScreen
 import cz.opicebot.akvarko.ui.species.SpeciesDetailScreen
+import cz.opicebot.akvarko.ui.species.SpeciesEditorScreen
 import cz.opicebot.akvarko.ui.species.SpeciesListScreen
 
 data class DeepLink(val open: String, val aquariumId: Long)
@@ -122,11 +125,13 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
     val life = remember { OceanLife() }
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
     val stock by AppGraph.dao.observeAllStock().collectAsStateWithLifecycle(initialValue = emptyList())
-    val liveOn = settings?.liveBackground ?: true
+    // režim „jen pozadí“ běží i s vypnutým živým pozadím a ignoruje omezení animací
+    val playing = route == "play"
+    val liveOn = (settings?.liveBackground ?: true) || playing
     val reduceMotion = remember {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    val animate = liveOn && !reduceMotion
+    val animate = liveOn && (!reduceMotion || playing)
     // noc v akváriu = tiché hodiny z nastavení (bez tichého režimu 22:00–7:00)
     val nightTarget by androidx.compose.runtime.produceState(0f, settings?.liveBackground, settings?.quietEnabled, settings?.quietFrom, settings?.quietTo) {
         while (true) {
@@ -183,6 +188,9 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
             permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+
+    // komunitní knihovna druhů: při startu (max. jednou za 6 h), offline se použije uložená kopie
+    LaunchedEffect(Unit) { AppGraph.species.refreshIfStale() }
 
     LaunchedEffect(deepLink) {
         val d = deepLink ?: return@LaunchedEffect
@@ -272,10 +280,39 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                     AddFishScreen(aquariumId = e.arguments?.getLong("id") ?: 0, onDone = { nav.popBackStack() })
                 }
                 composable("species") {
-                    SpeciesListScreen(onOpen = { nav.navigate("species/$it") })
+                    SpeciesListScreen(
+                        onOpen = { nav.navigate("species/$it") },
+                        onAdd = { nav.navigate("fishlib/new") },
+                        onQueue = { nav.navigate("fishlib/queue") },
+                    )
                 }
                 composable("species/{sid}") { e ->
-                    SpeciesDetailScreen(speciesId = e.arguments?.getString("sid") ?: "", onBack = { nav.popBackStack() }, onOpenSpecies = { nav.navigate("species/$it") })
+                    SpeciesDetailScreen(
+                        speciesId = e.arguments?.getString("sid") ?: "",
+                        onBack = { nav.popBackStack() },
+                        onOpenSpecies = { nav.navigate("species/$it") },
+                        onEdit = { nav.navigate("fishlib/edit/$it") },
+                    )
+                }
+                composable("fishlib/new") {
+                    SpeciesEditorScreen(
+                        editId = null,
+                        onBack = { nav.popBackStack() },
+                        onSaved = { id -> nav.navigate("species/$id") { popUpTo("fishlib/new") { inclusive = true } } },
+                        onOpenExisting = { id -> nav.navigate("species/$id") { popUpTo("fishlib/new") { inclusive = true } } },
+                    )
+                }
+                composable("fishlib/edit/{sid}") { e ->
+                    val sid = e.arguments?.getString("sid") ?: ""
+                    SpeciesEditorScreen(
+                        editId = sid,
+                        onBack = { nav.popBackStack() },
+                        onSaved = { nav.popBackStack() },
+                        onOpenExisting = { id -> nav.navigate("species/$id") },
+                    )
+                }
+                composable("fishlib/queue") {
+                    SpeciesAdminQueueScreen(onBack = { nav.popBackStack() }, onOpenSpecies = { nav.navigate("species/$it") })
                 }
                 composable(
                     "messages?section={section}",
@@ -301,7 +338,10 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                     AdminThreadScreen(userId = e.arguments?.getLong("uid") ?: 0, onBack = { nav.popBackStack() })
                 }
                 composable("settings") {
-                    SettingsScreen()
+                    SettingsScreen(onPlay = { nav.navigate("play") })
+                }
+                composable("play") {
+                    PlayModeScreen(onExit = { nav.popBackStack() })
                 }
             }
 

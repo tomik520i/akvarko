@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import cz.opicebot.akvarko.ui.glass.GlassButton
 import cz.opicebot.akvarko.ui.glass.GlassCard
 import cz.opicebot.akvarko.ui.glass.GlassIconButton
@@ -79,7 +80,9 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
     val stock by dao.observeStock(aquariumId).collectAsStateWithLifecycle(initialValue = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
     var picked by remember { mutableStateOf<Species?>(null) }
-    val results = remember(query) { AppGraph.species.search(query) }
+    val speciesData by AppGraph.species.state.collectAsStateWithLifecycle()
+    val results = remember(query, speciesData) { speciesData.search(query) }
+    LaunchedEffect(Unit) { AppGraph.species.refreshIfStale() }
 
     GlassPage(
         title = tr("Přidat do: ", "Add to: ") + (aquarium?.name ?: ""),

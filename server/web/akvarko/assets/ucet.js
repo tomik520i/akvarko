@@ -28,7 +28,7 @@
         stopped = true;
         card.classList.add('done');
         waitText.textContent = en ? 'Confirmed! Signing in…' : 'Potvrzeno! Přihlašuji…';
-        location.href = '/akvarko/ucet';
+        location.href = card.dataset.after || '/akvarko/ucet';
         return;
       }
       if (j.state === 'expired') { stopped = true; location.reload(); return; }

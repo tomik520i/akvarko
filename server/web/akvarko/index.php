@@ -4,23 +4,27 @@ require __DIR__ . '/_lib/bootstrap.php';
 require __DIR__ . '/_lib/layout.php';
 
 $v = akv_version_info();
-$speciesCount = count(json_decode((string)@file_get_contents(__DIR__ . '/media/species.json'), true) ?: []) ?: 57;
+$speciesCount = count(akv_web_species()) ?: 57;
 akv_page_start(t('Tvoje akvárium v telefonu', 'Your aquarium in your phone'), '', false);
 ?>
 <section class="hero">
   <div>
     <span class="pill"><span class="dot"></span> <?= t('Testovací verze · zdarma', 'Beta · free') ?></span>
+    <?php if (akv_lang() === 'en'): ?>
+    <img class="hero-wordmark" src="/akvarko/assets/logo-aquarko.svg" alt="Aquarko" width="292" height="76">
+    <?php endif; ?>
     <h1><?= t('Tvoje akvárium<br>v telefonu', 'Your aquarium<br>in your phone') ?></h1>
+    <?php if (akv_lang() !== 'en'): ?><p class="world-name"><?= fa('earth-europe') ?> <?= t('Ve světě jako', 'Worldwide:') ?> <b class="wordmark">Aquarko</b></p><?php endif; ?>
     <p class="lead"><?= t(
         'Akvárko pohlídá krmení, poradí, jestli se k sobě ryby hodí, a ukáže ti tvoje akvárium naživo – i s rybami, které v něm plavou.',
-        'Akvárko keeps track of feeding, tells you whether your fish get along and shows your aquarium live – with the very fish that swim in it.'
+        'Aquarko keeps track of feeding, tells you whether your fish get along and shows your aquarium live – with the very fish that swim in it.'
     ) ?></p>
     <div class="cta">
       <a class="btn big" href="/akvarko/stazeni"><?= fa('android', 'brands') ?> <?= t('Stáhnout pro Android', 'Download for Android') ?></a>
       <a class="btn secondary" href="/akvarko/druhy"><?= fa('fish') ?> <?= t('Prohlédnout ryby', 'Browse fish') ?></a>
     </div>
     <p class="muted" style="margin-top:14px;font-size:14px">
-      <?= t('Android 8 a novější · bez registrace · bez reklam', 'Android 8 and newer · no sign-up · no ads') ?><?php if ($v): ?> · <?= t('verze', 'version') ?> <?= h($v['versionName'] ?? '') ?><?php endif; ?>
+      <?= t('Android 8 a novější · registrace volitelná · bez reklam', 'Android 8 and newer · sign-up optional · no ads') ?><?php if ($v): ?> · <?= t('verze', 'version') ?> <?= h($v['versionName'] ?? '') ?><?php endif; ?>
     </p>
     <p class="android-note"><?= fa('apple', 'brands') ?> <?= t('Jen pro Android – na iPhone bohužel verzi nemáme.', 'Android only – sorry, there is no iPhone version.') ?></p>
   </div>
@@ -74,12 +78,12 @@ akv_page_start(t('Tvoje akvárium v telefonu', 'Your aquarium in your phone'), '
       'Missing something? Post an idea, like and comment – the most liked ones get built first. <a href="/akvarko/napady">Ideas →</a>'
   ) ?></p></div>
   <div class="card lift"><span class="ico"><?= fa('right-to-bracket') ?></span><h3><?= t('Účet i na webu', 'Your account on the web') ?></h3><p><?= t(
-      'Přihlas se kódem z appky a uvidíš svoje akvária, nápady a příspěvky do mapy i na počítači. <a href="/akvarko/ucet">Přihlásit →</a>',
-      'Sign in with a code from the app to see your aquariums, ideas and map contributions on your computer. <a href="/akvarko/ucet">Sign in →</a>'
+      'Přihlas se kódem z appky, nebo e-mailem a heslem, a uvidíš svoje akvária, nápady a příspěvky i na počítači. <a href="/akvarko/ucet">Přihlásit →</a>',
+      'Sign in with a code from the app, or with e-mail and password, to see your aquariums, ideas and contributions on your computer. <a href="/akvarko/ucet">Sign in →</a>'
   ) ?></p></div>
-  <div class="card lift"><span class="ico"><?= fa('shield-halved') ?></span><h3><?= t('Bez registrace', 'No sign-up') ?></h3><p><?= t(
-      'Účet se vytvoří sám s náhodným jménem. Bez e-mailu, reklam a sledování. Sdílení do mapy je dobrovolné.',
-      'An account with a random name is created for you. No e-mail, ads or tracking. Sharing to the map is optional.'
+  <div class="card lift"><span class="ico"><?= fa('shield-halved') ?></span><h3><?= t('Registrace jen když chceš', 'Sign-up only if you want') ?></h3><p><?= t(
+      'Účet se vytvoří sám s náhodným jménem – bez e-mailu, reklam a sledování. Ověřený e-mail potřebuješ jen na přispívání do komunity.',
+      'An account with a random name is created for you – no e-mail, ads or tracking. A verified e-mail is only needed to contribute to the community.'
   ) ?></p></div>
 </div>
 
@@ -106,7 +110,7 @@ akv_page_start(t('Tvoje akvárium v telefonu', 'Your aquarium in your phone'), '
 
 <div class="card support-card" style="margin-top:34px;display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between">
   <div>
-    <h3><?= fa('heart') ?> <?= t('Líbí se ti Akvárko?', 'Do you like Akvárko?') ?></h3>
+    <h3><?= fa('heart') ?> <?= t('Líbí se ti Akvárko?', 'Do you like Aquarko?') ?></h3>
     <p><?= t(
         'Appka je zdarma, bez reklam a bez sledování. Pokud ti dělá radost, můžeš projekt podpořit libovolnou částkou – pomůže to s provozem serveru a dalším vývojem. Zdrojový kód je na <a href="' . h(AKV_GITHUB_URL) . '" target="_blank" rel="noopener">GitHubu</a>.',
         'The app is free, with no ads and no tracking. If it makes you happy, you can support the project with any amount – it helps pay for the server and further development. The source code is on <a href="' . h(AKV_GITHUB_URL) . '" target="_blank" rel="noopener">GitHub</a>.'

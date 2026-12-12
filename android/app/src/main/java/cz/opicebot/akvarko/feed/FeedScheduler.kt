@@ -132,5 +132,6 @@ object FeedScheduler {
         AppGraph.dao.insertLog(FeedLog(aquariumId = aquariumId, action = "FED"))
         cancelReminder(context, aquariumId)
         Notifications.cancelFeed(context, aquariumId)
+        cz.opicebot.akvarko.data.TankShare.reportFeed(aquariumId, "fed")
     }
 }

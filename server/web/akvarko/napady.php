@@ -15,6 +15,17 @@ if ($status !== 'open' && $status !== 'all' && !isset(AKV_IDEA_STATUS[$status]))
     $status = 'open';
 }
 $id = (int)($_GET['id'] ?? 0);
+// jazyk příspěvků: výchozí jen jazyk webu, ?langs=cs | en | cs,en (nebo all)
+$langsRaw = strtolower(trim((string)($_GET['langs'] ?? '')));
+$langs = [akv_lang()];
+if ($langsRaw === 'all' || $langsRaw === 'cs,en' || $langsRaw === 'en,cs') {
+    $langs = ['cs', 'en'];
+} elseif ($langsRaw === 'cs' || $langsRaw === 'en') {
+    $langs = [$langsRaw];
+}
+$langsKey = count($langs) > 1 ? 'cs,en' : $langs[0];
+$langsParam = $langsKey === akv_lang() ? '' : $langsKey; // výchozí se do adresy nepíše
+$both = count($langs) > 1;
 
 $ideas = [];
 $idea = null;
@@ -31,7 +42,7 @@ try {
             http_response_code(404);
         }
     } else {
-        $ideas = akv_ideas_list($db, $sort, $status, '', false, 100);
+        $ideas = akv_ideas_list($db, $sort, $status, '', false, 100, 0, $langs);
     }
 } catch (Throwable $e) {
     error_log('[akvarko napady] ' . $e->getMessage());
@@ -40,8 +51,16 @@ try {
 
 function akv_idea_url(array $q): string
 {
+    global $langsParam;
+    $q += ['langs' => $langsParam];
     $q = array_filter($q, fn($v) => $v !== '' && $v !== 'top' && $v !== 'open');
     return '/akvarko/napady' . ($q ? '?' . http_build_query($q) : '');
+}
+
+function akv_lang_badge(array $i): string
+{
+    $l = (string)($i['lang'] ?? 'cs');
+    return '<span class="lang-badge" title="' . h($l === 'en' ? t('Napsáno anglicky', 'Written in English') : t('Napsáno česky', 'Written in Czech')) . '">' . ($l === 'en' ? 'EN' : 'CZ') . '</span>';
 }
 
 function akv_status_pill(string $status): string
@@ -74,7 +93,7 @@ if ($dbError): ?>
   <div class="idea-head">
     <div class="vote big" title="<?= h(t('Počet lajků', 'Likes')) ?>"><?= fa('heart') ?><?= (int)$idea['votes'] ?></div>
     <div>
-      <h1><?= h($idea['title']) ?></h1>
+      <h1><?= h($idea['title']) ?> <?= akv_lang_badge($idea) ?></h1>
       <?= akv_status_pill($idea['status']) ?>
       <div class="meta"><?= h($idea['public_name']) ?> · <?= h(akv_ago($idea['created_at'])) ?></div>
     </div>
@@ -101,8 +120,8 @@ if ($dbError): ?>
 </div>
 <div class="card cta-app">
   <p><?= fa('heart') ?> <?= t(
-      'Lajknout nebo přidat komentář můžeš v appce Akvárko, v záložce <b>Komunita</b>.',
-      'You can like or comment in the Akvárko app, in the <b>Community</b> tab.'
+      'Lajknout nebo přidat komentář můžeš v appce Akvárko, v záložce <b>Komunita</b>. Přispívat může jen účet s ověřeným e-mailem.',
+      'You can like or comment in the Aquarko app, in the <b>Community</b> tab. Only accounts with a verified e-mail can contribute.'
   ) ?></p>
   <a class="btn" href="/akvarko/stazeni"><?= fa('download') ?> <?= t('Stáhnout appku', 'Get the app') ?></a>
 </div>
@@ -110,12 +129,18 @@ if ($dbError): ?>
 <h1><?= fa('lightbulb') ?> <?= $title ?></h1>
 <p class="lead"><?= t(
     'Co by Akvárko mělo umět? Komunita tady přidává nápady, lajkuje a diskutuje – a co má nejvíc lajků, to dělám přednostně. Přidat nápad nebo lajk můžeš v appce v záložce <b>Komunita</b>.',
-    'What should Akvárko be able to do? The community posts ideas, likes and discusses them here – the most liked ones get done first. You can post an idea or a like in the app’s <b>Community</b> tab.'
+    'What should Aquarko be able to do? The community posts ideas, likes and discusses them here – the most liked ones get done first. You can post an idea or a like in the app’s <b>Community</b> tab.'
 ) ?></p>
 
 <nav class="tabs-row" aria-label="<?= h(t('Řazení', 'Sort')) ?>">
   <?php foreach (AKV_IDEA_SORTS as $k => [$cs, $en, $icon]): ?>
     <a class="chip<?= $k === $sort ? ' on' : '' ?>" href="<?= h(akv_idea_url(['sort' => $k, 'status' => $status])) ?>"><?= fa($icon) ?> <?= h(t($cs, $en)) ?></a>
+  <?php endforeach; ?>
+</nav>
+<nav class="tabs-row small" aria-label="<?= h(t('Jazyk příspěvků', 'Post language')) ?>">
+  <span class="muted tabs-label"><?= fa('language') ?> <?= t('Zobrazit', 'Show') ?>:</span>
+  <?php foreach (['cs' => t('česky', 'Czech'), 'en' => t('anglicky', 'English'), 'cs,en' => t('obojí', 'both')] as $k => $label): ?>
+    <a class="chip<?= $k === $langsKey ? ' on' : '' ?>" href="<?= h(akv_idea_url(['sort' => $sort, 'status' => $status, 'langs' => $k === akv_lang() ? '' : $k])) ?>"><?= h($label) ?></a>
   <?php endforeach; ?>
 </nav>
 <nav class="tabs-row small" aria-label="<?= h(t('Stav', 'Status')) ?>">
@@ -140,7 +165,7 @@ if ($dbError): ?>
     <a class="card idea lift" href="/akvarko/napady/<?= (int)$i['id'] ?>">
       <div class="vote" title="<?= h(t('Počet lajků', 'Likes')) ?>"><?= fa('heart') ?><?= (int)$i['votes'] ?></div>
       <div>
-        <h3><?= h($i['title']) ?></h3>
+        <h3><?= h($i['title']) ?><?= $both ? ' ' . akv_lang_badge($i) : '' ?></h3>
         <?php if (trim($i['body']) !== ''): ?><p><?= h($i['body']) ?></p><?php endif; ?>
         <div class="meta"><?= akv_status_pill($i['status']) ?> · <?= fa('comment', 'regular') ?> <?= (int)$i['comments'] ?> · <?= h($i['public_name']) ?> · <?= h(akv_ago($i['created_at'])) ?></div>
       </div>

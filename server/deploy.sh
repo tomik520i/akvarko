@@ -47,6 +47,6 @@ ssh "$HOST" 'set -e
   fi' || echo "!! databáze zemí: chyba"
 
 echo "== migrace databáze"
-ssh "$HOST" "php '$REMOTE_DIR/_lib/cli/migrate.php' -" < "$DIR/sql/schema.sql" || echo "!! migrace selhala (existuje databáze?)"
+cat "$DIR/sql/schema.sql" "$DIR/sql/species.sql" "$DIR/sql/tanks.sql" | ssh "$HOST" "php '$REMOTE_DIR/_lib/cli/migrate.php' -" || echo "!! migrace selhala (existuje databáze?)"
 
 echo "== hotovo: https://opicebot.cz/akvarko/"

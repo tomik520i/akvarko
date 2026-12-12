@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OpenInBrowser
@@ -39,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,9 +59,10 @@ import cz.opicebot.akvarko.ui.glass.GlassCard
 import cz.opicebot.akvarko.ui.glass.GlassSegmented
 import kotlinx.coroutines.launch
 
-/* Nastavení: jazyk, komunitní mapa (sdílení) a přihlášení na web přes appku. */
+/* Nastavení: jazyk, jazyk komunitních příspěvků, komunitní mapa (sdílení) a přihlášení na web přes appku. */
 
 private val LANGS = listOf("auto", "cs", "en")
+private val COMMUNITY_LANGS = listOf("auto", "cs", "en", "all")
 
 @Composable
 internal fun LanguageSection(s: AppSettings) {
@@ -108,17 +111,42 @@ internal fun CommunitySection(s: AppSettings) {
         }
     }
 
-    SectionTitle(tr("Komunitní mapa a web", "Community map & web"))
+    SectionTitle(tr("Komunita, mapa a web", "Community, map & web"))
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) {
+            // jazyk příspěvků (nápady, poznámky k rybám, návrhy oprav) – CZ a EN se nemíchají, pokud nechceš
+            Text(tr("Jazyk příspěvků komunity", "Community post language"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            GlassSegmented(
+                listOf(tr("Auto", "Auto"), tr("Česky", "Czech"), tr("Anglicky", "English"), tr("Obojí", "Both")),
+                COMMUNITY_LANGS.indexOf(s.communityLangs).coerceAtLeast(0),
+                { i -> scope.launch { AppGraph.settings.setCommunityLangs(COMMUNITY_LANGS[i]) } },
+                Modifier.padding(top = 8.dp),
+            )
+            IconLine(
+                Icons.Rounded.Forum,
+                when (s.communityLangs) {
+                    "cs" -> tr("Nápady a poznámky jen v češtině.", "Ideas and notes in Czech only.")
+                    "en" -> tr("Nápady a poznámky jen v angličtině.", "Ideas and notes in English only.")
+                    "all" -> tr("Nápady a poznámky česky i anglicky, s označením jazyka.", "Ideas and notes in Czech and English, marked by language.")
+                    else -> tr("Podle jazyka appky – teď česky.", "Based on the app language – English now.")
+                } + " " + tr("Hodnocení a počty jsou společné.", "Ratings and counts are shared."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+            )
+
             SwitchRow(
                 tr("Přispívat do komunitní mapy", "Contribute to the community map"),
-                tr(
+                if (s.verified) tr(
                     "Anonymně pošle, jaké druhy chováš spolu. Ostatní uvidí jen součty od 3 lidí výš – nikdy tvoje jméno ani akvárium.",
                     "Anonymously shares which species you keep together. Others only see totals from 3+ people – never your name or tank.",
+                ) else tr(
+                    "Přispívat můžou ověřené účty – přidej a potvrď e-mail v sekci Účet. Data jsou i tak anonymní, ostatní vidí jen součty.",
+                    "Only verified accounts can contribute – add and confirm your e-mail in the Account section. The data stays anonymous, others only see totals.",
                 ),
-                s.shareStats,
-            ) { setSharing(it, s.webSync) }
+                s.shareStats && s.verified,
+                enabled = s.verified,
+            ) { setSharing(it && s.verified, s.webSync) }
             SwitchRow(
                 tr("Zobrazovat akvária na webu", "Show my tanks on the web"),
                 tr(
@@ -126,7 +154,7 @@ internal fun CommunitySection(s: AppSettings) {
                     "Log in on the web to see an overview of your tanks, feeding and ideas. Only you can see it.",
                 ),
                 s.webSync,
-            ) { setSharing(s.shareStats, it) }
+            ) { setSharing(s.shareStats && s.verified, it) }
 
             Text(tr("Přihlášení na webu", "Web login"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
             Text(
@@ -176,14 +204,14 @@ private fun countryName(code: String): String =
     runCatching { Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.forLanguageTag(AppLang.code)) }.getOrNull()?.takeIf { it.isNotBlank() } ?: code
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(8.dp))
-        Switch(checked, onChange)
+        Switch(checked, onChange, enabled = enabled)
     }
 }
 

@@ -1,5 +1,6 @@
-Česky i anglicky – appka se řídí jazykem a zemí telefonu, přepnout jde v Nastavení
-Komunitní mapa: anonymně uvidíš, kolik lidí má podobnou osádku a co k ní přidávají
-Hodnocení povahy druhů a zkušeností s dvojicemi ryb (anonymní, bez jmen)
-Přihlášení na web účtem z appky – kódem nebo odkazem, bez hesla – s přehledem akvárií
-Ikony místo emoji a spousta drobných vylepšení vzhledu
+Volitelný e-mail a heslo k účtu – s obnovou hesla a přihlášením na jiném telefonu i na webu
+Komunita (mapa, hodnocení, nápady, knihovna ryb) jen pro ověřené účty, čtení zůstává veřejné
+Komunitní knihovna ryb: přidej druh se zdroji, hodnoť věrohodnost hvězdičkami, piš poznámky a návrhy oprav
+Příspěvky česky a anglicky se nemíchají – filtr najdeš v Nastavení
+Hraní s pozadím: režim jen se živým akváriem a tipy
+Rodinný režim: sdílej akvárium s domácností – když někdo nakrmí, ostatním zmizí připomínka

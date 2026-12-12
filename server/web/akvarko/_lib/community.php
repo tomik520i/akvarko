@@ -9,23 +9,21 @@ declare(strict_types=1);
  * Počítají se různí lidé, ne akvária. Počet menší než AKV_K se neukazuje (null), aby nešlo dohledat konkrétního člověka.
  */
 
+require_once __DIR__ . '/species.php';
+
 const AKV_K = 3;
 const AKV_TEMPERS = ['calm', 'semi', 'aggressive'];
 
-/** Platná id druhů (z media/species.json). */
+/** Platná id druhů: vestavěné (media/species.json) + komunitní kromě skrytých – id => true. */
 function akv_species_ids(): array
 {
-    static $ids = null;
-    if ($ids === null) {
-        $j = json_decode((string)@file_get_contents(dirname(__DIR__) . '/media/species.json'), true) ?: [];
-        $ids = array_fill_keys(array_column($j, 'id'), true);
-    }
-    return $ids;
+    return array_fill_keys(array_keys(akv_species_index()), true);
 }
 
+/** Existuje viditelný druh s tímhle id? (skrytý komunitní druh neplatí) */
 function akv_valid_species(mixed $id): bool
 {
-    return is_string($id) && isset(akv_species_ids()[$id]);
+    return is_string($id) && isset(akv_species_index()[$id]);
 }
 
 /** Číslo jen od AKV_K výš, jinak null („málo dat“). */

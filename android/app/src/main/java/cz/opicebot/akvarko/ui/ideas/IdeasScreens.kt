@@ -90,12 +90,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.opicebot.akvarko.AppGraph
 import cz.opicebot.akvarko.data.ApiException
-import cz.opicebot.akvarko.data.AppSettings
 import cz.opicebot.akvarko.data.Idea
 import cz.opicebot.akvarko.data.IdeaComment
 import cz.opicebot.akvarko.data.IdeaDetail
 import cz.opicebot.akvarko.data.friendly
+import cz.opicebot.akvarko.data.contentLangs
 import cz.opicebot.akvarko.feed.Notifications
+import cz.opicebot.akvarko.i18n.AppLang
+import cz.opicebot.akvarko.ui.community.VerifyHint
 import cz.opicebot.akvarko.ui.agoLabel
 import cz.opicebot.akvarko.ui.glass.GlassButton
 import cz.opicebot.akvarko.ui.glass.GlassCard
@@ -146,6 +148,13 @@ private fun statusColor(s: String) = when (s) {
     else -> Color(0xFF26A69A)
 }
 
+/** Nápověda pro neověřené účty (číst může každý, psát jen ověřený). */
+private val writeHint: String
+    get() = tr(
+        "Přidávat nápady, lajkovat a komentovat můžou ověřené účty – Nastavení → Účet.",
+        "Only verified accounts can add ideas, like and comment – Settings → Account.",
+    )
+
 private fun ago(iso: String?): String =
     iso?.let { runCatching { agoLabel(Instant.parse(it).toEpochMilli()) }.getOrNull() } ?: ""
 
@@ -168,7 +177,7 @@ private fun StatusChip(status: String) {
 
 /** Srdíčko s počtem lajků – při ťuknutí poskočí. */
 @Composable
-private fun VoteButton(votes: Int, voted: Boolean, big: Boolean = false, onClick: (() -> Unit)?) {
+private fun VoteButton(votes: Int, voted: Boolean, big: Boolean = false, locked: Boolean = false, onClick: (() -> Unit)?) {
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -176,11 +185,13 @@ private fun VoteButton(votes: Int, voted: Boolean, big: Boolean = false, onClick
     Column(
         Modifier
             .size(if (big) 70.dp else 56.dp, if (big) 74.dp else 62.dp)
+            .alpha(if (locked) 0.55f else 1f)
             .clip(shape)
             .background(if (voted) HEART.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.22f))
             .border(1.dp, if (voted) HEART.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.55f), shape)
             .then(
-                if (onClick != null) Modifier.clickable {
+                if (onClick != null && locked) Modifier.clickable(onClick = onClick)
+                else if (onClick != null) Modifier.clickable {
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch {
                         scale.snapTo(0.6f)
@@ -204,10 +215,10 @@ private fun VoteButton(votes: Int, voted: Boolean, big: Boolean = false, onClick
 }
 
 @Composable
-private fun IdeaCard(idea: Idea, onOpen: () -> Unit, onVote: (() -> Unit)?) {
+private fun IdeaCard(idea: Idea, onOpen: () -> Unit, onVote: (() -> Unit)?, showLang: Boolean = false, locked: Boolean = false) {
     GlassCard(Modifier.fillMaxWidth().alpha(if (idea.hidden) 0.6f else 1f), onClick = onOpen) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-            VoteButton(idea.votes, idea.voted, onClick = onVote)
+            VoteButton(idea.votes, idea.voted, locked = locked, onClick = onVote)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(idea.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -219,6 +230,10 @@ private fun IdeaCard(idea: Idea, onOpen: () -> Unit, onVote: (() -> Unit)?) {
                 }
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusChip(idea.status)
+                    if (showLang) {
+                        Spacer(Modifier.width(6.dp))
+                        LangBadge(idea.lang)
+                    }
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.Rounded.ChatBubbleOutline, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
@@ -229,6 +244,32 @@ private fun IdeaCard(idea: Idea, onOpen: () -> Unit, onVote: (() -> Unit)?) {
                 }
                 if (idea.hidden) Text(tr("skryto – vidíš jen jako admin", "hidden – only you as admin can see it"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
+        }
+    }
+}
+
+/** Malé označení jazyka příspěvku (jen když se zobrazují oba jazyky). */
+@Composable
+private fun LangBadge(lang: String) {
+    Text(
+        if (lang == "en") "EN" else "CZ",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
+
+/** Přepínač jazyka psaného příspěvku CZ / EN. */
+@Composable
+private fun PostLangToggle(lang: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Jazyk příspěvku", "Post language"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        listOf("cs" to "CZ", "en" to "EN").forEach { (code, label) ->
+            Spacer(Modifier.width(6.dp))
+            FilterChip(lang == code, { onChange(code) }, label = { Text(label, fontWeight = FontWeight.Bold) })
         }
     }
 }
@@ -261,8 +302,12 @@ fun IdeasPane(refreshKey: Int, onOpen: (Long) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
+    val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    val langs = settings?.contentLangs
+    val canWrite = settings?.verified == true
 
-    LaunchedEffect(refreshKey, sort, filter, tick) {
+    LaunchedEffect(refreshKey, sort, filter, tick, langs) {
+        if (langs == null) return@LaunchedEffect // nastavení se ještě načítá
         try {
             ideas = api.ideas(SORTS[sort].first, filter)
             error = null
@@ -272,6 +317,10 @@ fun IdeasPane(refreshKey: Int, onOpen: (Long) -> Unit) {
     }
 
     fun vote(idea: Idea) {
+        if (!canWrite) {
+            Toast.makeText(context, writeHint, Toast.LENGTH_LONG).show()
+            return
+        }
         val on = !idea.voted
         fun patch(f: (Idea) -> Idea) { ideas = ideas?.map { if (it.id == idea.id) f(it) else it } }
         patch { it.copy(voted = on, votes = (it.votes + if (on) 1 else -1).coerceAtLeast(0)) }
@@ -317,13 +366,20 @@ fun IdeasPane(refreshKey: Int, onOpen: (Long) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val list = ideas
+            if (settings != null && !canWrite) {
+                item {
+                    GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
+                        VerifyHint(Modifier.padding(14.dp), text = writeHint, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             when {
                 list == null && error == null -> item { LoadingBox() }
                 list == null -> item { ErrorCard(error ?: "") { tick++ } }
                 list.isEmpty() -> item {
                     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
                         Text(
-                            if (filter == "open" || filter == "all") tr("Zatím tu žádný nápad není – buď první!\nCo by Akvárko mělo umět?", "No ideas here yet – be the first!\nWhat should Akvárko be able to do?")
+                            if (filter == "open" || filter == "all") tr("Zatím tu žádný nápad není – buď první!\nCo by Akvárko mělo umět?", "No ideas here yet – be the first!\nWhat should Aquarko be able to do?")
                             else tr("V tomhle stavu zatím nic není.", "Nothing in this state yet."),
                             Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium,
                         )
@@ -337,7 +393,10 @@ fun IdeasPane(refreshKey: Int, onOpen: (Long) -> Unit) {
                             modifier = Modifier.padding(start = 6.dp),
                         )
                     }
-                    items(list, key = { it.id }) { idea -> IdeaCard(idea, onOpen = { onOpen(idea.id) }, onVote = { vote(idea) }) }
+                    val both = langs == "cs,en"
+                    items(list, key = { it.id }) { idea ->
+                        IdeaCard(idea, onOpen = { onOpen(idea.id) }, onVote = { vote(idea) }, showLang = both, locked = !canWrite)
+                    }
                 }
             }
         }
@@ -351,8 +410,9 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
     val api = AppGraph.api
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = AppSettings())
-    val isAdmin = settings.adminToken != null
+    val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    val isAdmin = settings?.isAdmin == true
+    val canWrite = settings?.verified == true
     var detail by remember { mutableStateOf<IdeaDetail?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var text by rememberSaveable { mutableStateOf("") }
@@ -408,7 +468,11 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
                     d == null -> item { ErrorCard(error ?: "") { tick++ } }
                     else -> {
                         item {
-                            IdeaHeader(d.idea) {
+                            IdeaHeader(d.idea, locked = !canWrite) {
+                                if (!canWrite) {
+                                    Toast.makeText(context, writeHint, Toast.LENGTH_LONG).show()
+                                    return@IdeaHeader
+                                }
                                 val on = !d.idea.voted
                                 detail = d.copy(idea = d.idea.copy(voted = on, votes = (d.idea.votes + if (on) 1 else -1).coerceAtLeast(0)))
                                 act {
@@ -432,7 +496,20 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
                     }
                 }
             }
-            if (idea != null) {
+            if (idea != null && settings != null && !canWrite) {
+                GlassCard(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = LocalNavInset.current + 8.dp),
+                    style = GlassStyle.Light,
+                    shape = RoundedCornerShape(28.dp),
+                ) {
+                    VerifyHint(
+                        Modifier.padding(16.dp),
+                        text = tr("Komentovat můžou ověřené účty – Nastavení → Účet.", "Only verified accounts can comment – Settings → Account."),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            if (idea != null && canWrite) {
                 GlassCard(
                     Modifier.padding(start = 12.dp, end = 12.dp, bottom = LocalNavInset.current + 8.dp),
                     style = GlassStyle.Light,
@@ -482,11 +559,11 @@ fun IdeaDetailScreen(ideaId: Long, onBack: () -> Unit) {
 }
 
 @Composable
-private fun IdeaHeader(idea: Idea, onVote: () -> Unit) {
+private fun IdeaHeader(idea: Idea, locked: Boolean, onVote: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Hero) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                VoteButton(idea.votes, idea.voted, big = true, onClick = onVote)
+                VoteButton(idea.votes, idea.voted, big = true, locked = locked, onClick = onVote)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(idea.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -589,8 +666,11 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
+    var lang by rememberSaveable { mutableStateOf(AppLang.code) }
     var sending by remember { mutableStateOf(false) }
     var similar by remember { mutableStateOf<List<Idea>>(emptyList()) }
+    val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    val canWrite = settings?.verified == true
     val valid = title.trim().length >= 4
 
     // podobné nápady už při psaní – ať místo duplicity stačí lajk
@@ -616,7 +696,7 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
                         tr(
                             "Co by Akvárko mělo umět? Napiš krátký výstižný nadpis – ostatní ho pak snáz najdou a lajknou. " +
                                 "Co má nejvíc lajků, přijde na řadu dřív.",
-                            "What should Akvárko be able to do? Write a short, clear title – others will find and like it more easily. " +
+                            "What should Aquarko be able to do? Write a short, clear title – others will find and like it more easily. " +
                                 "The most liked ideas come first.",
                         ),
                         Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium,
@@ -641,6 +721,14 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
                             minLines = 4, maxLines = 10,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
+                        PostLangToggle(lang, { lang = it }, Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+            if (settings != null && !canWrite) {
+                item {
+                    GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
+                        VerifyHint(Modifier.padding(14.dp), text = writeHint, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -654,7 +742,7 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
                         sending = true
                         scope.launch {
                             try {
-                                val d = api.createIdea(title.trim(), body.trim())
+                                val d = api.createIdea(title.trim(), body.trim(), lang)
                                 Toast.makeText(context, tr("Díky! Nápad je venku.", "Thanks! Your idea is out."), Toast.LENGTH_SHORT).show()
                                 onOpenIdea(d.idea.id)
                             } catch (e: ApiException) {
@@ -668,7 +756,7 @@ fun NewIdeaScreen(onBack: () -> Unit, onOpenIdea: (Long) -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = valid && !sending,
+                    enabled = valid && !sending && canWrite,
                     tint = MaterialTheme.colorScheme.primary,
                     height = 56.dp,
                 ) {

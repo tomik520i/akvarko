@@ -89,6 +89,9 @@ import cz.opicebot.akvarko.data.AppSettings
 import cz.opicebot.akvarko.data.ThreadUser
 import cz.opicebot.akvarko.ui.EmptyState
 import cz.opicebot.akvarko.ui.isoLabel
+import cz.opicebot.akvarko.ui.settings.RefreshAccountOnResume
+import androidx.compose.ui.draw.alpha
+import android.widget.Toast
 import kotlinx.coroutines.launch
 
 private class MsgKind(val key: String, private val cs: String, private val en: String, val icon: ImageVector) {
@@ -103,7 +106,8 @@ private val KINDS = listOf(
 )
 
 /**
- * Záložka Komunita: 0 = nápady (fórum), 1 = zprávy adminovi, 2 = schránka (jen admin).
+ * Záložka Komunita: 0 = nápady (fórum), 1 = zprávy adminovi, 2 = schránka (jen admin = účet s is_admin).
+ * Číst může každý; přidávat nápady jen ověřený účet. Zprávy adminovi jsou pro všechny.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,9 +117,11 @@ fun MessagesScreen(
     onOpenIdea: (Long) -> Unit,
     onNewIdea: () -> Unit,
 ) {
+    val context = LocalContext.current
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = AppSettings())
-    val isAdmin = settings.adminToken != null
+    val isAdmin = settings.isAdmin
     var tab by rememberSaveable { mutableStateOf(startSection) }
+    RefreshAccountOnResume() // ověření / admin práva se můžou změnit (e-mail potvrzený na webu apod.)
     var refreshKey by remember { mutableStateOf(0) }
     val sections = listOf(tr("Nápady", "Ideas"), tr("Napiš nám", "Write us")) + if (isAdmin) listOf(tr("Schránka", "Inbox")) else emptyList()
     val current = tab.coerceIn(0, sections.lastIndex)
@@ -125,7 +131,17 @@ fun MessagesScreen(
         actions = { GlassIconButton(Icons.Default.Refresh, tr("Obnovit", "Refresh"), { refreshKey++ }) },
         floating = if (current == 0) {
             {
-                GlassButton(onClick = onNewIdea, tint = MaterialTheme.colorScheme.primary, height = 56.dp) {
+                // neověřený účet: tlačítko je ztlumené a místo formuláře vysvětlí, proč to nejde
+                val canWrite = settings.verified
+                GlassButton(
+                    onClick = {
+                        if (canWrite) onNewIdea()
+                        else Toast.makeText(context, tr("Přidávat nápady můžou ověřené účty – Nastavení → Účet.", "Only verified accounts can add ideas – Settings → Account."), Toast.LENGTH_LONG).show()
+                    },
+                    modifier = if (canWrite) Modifier else Modifier.alpha(0.55f),
+                    tint = MaterialTheme.colorScheme.primary,
+                    height = 56.dp,
+                ) {
                     Icon(Icons.Default.Add, null)
                     Text(tr("Nápad", "Idea"), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }

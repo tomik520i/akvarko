@@ -2,14 +2,15 @@
 declare(strict_types=1);
 
 // Akvárko REST API  –  /akvarko/api/v1/...
-// Uživatel: hlavička  Authorization: Bearer <token>
-// Admin:    hlavička  X-Admin-Token: <token>
+// Uživatel: hlavička  Authorization: Bearer <token>  (users.token_hash z registrace, nebo user_tokens z auth/login)
+// Admin:    stejný Bearer token účtu s users.is_admin = 1 (žádné zvláštní admin přihlášení)
 
 require dirname(__DIR__) . '/_lib/bootstrap.php';
 require dirname(__DIR__) . '/_lib/i18n.php';
 require dirname(__DIR__) . '/_lib/ideas.php';
 require dirname(__DIR__) . '/_lib/community.php';
 require dirname(__DIR__) . '/_lib/web_auth.php';
+require dirname(__DIR__) . '/_lib/accounts.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -45,21 +46,50 @@ function header_value(string $name): ?string
     return $_SERVER[$key] ?? ($_SERVER['REDIRECT_' . $key] ?? null);
 }
 
-function current_user(bool $required = true): ?array
+/**
+ * Účet podle Bearer tokenu (bez kontroly zablokování): false = hlavička chybí, null = neplatný token.
+ * Token je buď users.token_hash (registrace appky), nebo user_tokens (přihlášení e-mailem, víc zařízení).
+ * Řádek nese navíc '_user_token_id' (id v user_tokens, nebo null pro users.token_hash) – kvůli auth/logout.
+ */
+function token_user(): array|false|null
 {
+    static $cache = [];
     $auth = header_value('Authorization') ?? '';
     if (!preg_match('/^Bearer\s+([a-f0-9]{64})$/i', trim($auth), $m)) {
-        if ($required) {
-            fail('unauthorized', 401, t('Chybí přihlášení.', 'Not signed in.'));
-        }
-        return null;
+        return false;
     }
-    $st = akv_db()->prepare('SELECT * FROM users WHERE token_hash = ?');
-    $st->execute([akv_hash_token(strtolower($m[1]))]);
-    $u = $st->fetch();
+    $hash = akv_hash_token(strtolower($m[1]));
+    if (array_key_exists($hash, $cache)) {
+        return $cache[$hash];
+    }
+    $db = akv_db();
+    $st = $db->prepare('SELECT * FROM users WHERE token_hash = ?');
+    $st->execute([$hash]);
+    $u = $st->fetch() ?: null;
+    if ($u) {
+        $u['_user_token_id'] = null;
+    } else {
+        $st = $db->prepare('SELECT u.*, t.id AS _user_token_id, t.last_used_at AS _token_used FROM user_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?');
+        $st->execute([$hash]);
+        $u = $st->fetch() ?: null;
+        if ($u) {
+            // stačí obnovit jednou za pár minut
+            if ($u['_token_used'] === null || strtotime($u['_token_used'] . ' UTC') < time() - 300) {
+                $db->prepare('UPDATE user_tokens SET last_used_at = ? WHERE id = ?')->execute([akv_now_utc(), $u['_user_token_id']]);
+            }
+            unset($u['_token_used']);
+            $u['_user_token_id'] = (int)$u['_user_token_id'];
+        }
+    }
+    return $cache[$hash] = $u;
+}
+
+function current_user(bool $required = true): ?array
+{
+    $u = token_user();
     if (!$u) {
         if ($required) {
-            fail('unauthorized', 401, t('Neplatné přihlášení.', 'Invalid sign-in.'));
+            fail('unauthorized', 401, $u === false ? t('Chybí přihlášení.', 'Not signed in.') : t('Neplatné přihlášení.', 'Invalid sign-in.'));
         }
         return null;
     }
@@ -69,27 +99,35 @@ function current_user(bool $required = true): ?array
     return $u;
 }
 
+/** Účet s ověřeným e-mailem – jen ten smí do komunity (hodnocení, nápady, sdílení, knihovna ryb). */
+function akv_user_verified(?array $u): bool
+{
+    return $u !== null && !empty($u['email']) && !empty($u['email_verified_at']);
+}
+
+/** Vrátí 403 verify_required, pokud účet nemá ověřený e-mail. */
+function require_verified(?array $u): void
+{
+    if (!akv_user_verified($u)) {
+        fail('verify_required', 403, t(
+            'Tohle je jen pro ověřené účty. V Nastavení si přidej e-mail a potvrď ho.',
+            'This is only for verified accounts. Add your e-mail in Settings and confirm it.'
+        ));
+    }
+}
+
+/** Admin = přihlášený účet s users.is_admin = 1; vrací jeho řádek z admins (id, username). */
 function current_admin(bool $required = true): ?array
 {
-    $tok = trim(header_value('X-Admin-Token') ?? '');
-    if (!preg_match('/^[a-f0-9]{64}$/i', $tok)) {
+    $u = current_user(false);
+    if (!$u || (int)($u['is_admin'] ?? 0) !== 1) {
         if ($required) {
-            fail('admin_unauthorized', 401, t('Chybí admin přihlášení.', 'Admin sign-in missing.'));
+            fail('admin_unauthorized', $u ? 403 : 401, t('Tohle smí jen admin.', 'Admins only.'));
         }
         return null;
     }
-    $db = akv_db();
-    $st = $db->prepare('SELECT a.*, t.id AS token_id FROM admin_tokens t JOIN admins a ON a.id = t.admin_id WHERE t.token_hash = ?');
-    $st->execute([akv_hash_token(strtolower($tok))]);
-    $a = $st->fetch();
-    if (!$a) {
-        if ($required) {
-            fail('admin_unauthorized', 401, t('Neplatné admin přihlášení.', 'Invalid admin sign-in.'));
-        }
-        return null;
-    }
-    $db->prepare('UPDATE admin_tokens SET last_used_at = ? WHERE id = ?')->execute([akv_now_utc(), $a['token_id']]);
-    return $a;
+    static $rows = [];
+    return $rows[(int)$u['id']] ??= akv_admin_row(akv_db(), $u);
 }
 
 function msg_out(array $m): array
@@ -105,9 +143,10 @@ function msg_out(array $m): array
     ];
 }
 
-function user_out(array $u): array
+/** Účet pro výstup. $account = i účtová pole (e-mail, ověření, heslo, admin) – jen pro majitele účtu. */
+function user_out(array $u, bool $account = true): array
 {
-    return [
+    $out = [
         'id'          => (int)$u['id'],
         'name'        => $u['public_name'],
         'source'      => $u['source'],
@@ -115,12 +154,42 @@ function user_out(array $u): array
         'share_stats' => (bool)($u['share_stats'] ?? false),
         'web_sync'    => (bool)($u['web_sync'] ?? false),
     ];
+    return $account ? $out + akv_user_out_account($u) : $out;
+}
+
+/** Odpoví a teprve pak udělá pomalou práci (odeslání e-mailu) – odezva tak nic neprozradí. */
+function out_then(array $data, callable $after): never
+{
+    ignore_user_abort(true);
+    http_response_code(200);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    }
+    try {
+        $after();
+    } catch (Throwable $e) {
+        error_log('[akvarko api] after-response: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    }
+    exit;
+}
+
+function rate_fail(): never
+{
+    fail('rate_limited', 429, t('Příliš mnoho pokusů, zkus to prosím později.', 'Too many attempts, please try again later.'));
+}
+
+/** Rate-limit subjekt pro e-mail (sloupec má 80 znaků, adresa až 190). */
+function email_subject(string $email): string
+{
+    return 'e' . substr(hash('sha256', $email), 0, 40);
 }
 
 function idea_out(array $r, array $voted = [], ?array $u = null): array
 {
     return [
         'id'               => (int)$r['id'],
+        'lang'             => (string)($r['lang'] ?? 'cs'),
         'title'            => $r['title'],
         'body'             => $r['body'],
         'status'           => $r['status'],
@@ -212,22 +281,31 @@ try {
         }
         $b = body_json();
         $token = akv_new_token();
-        $name = akv_random_name(akv_lang());
-        $db->prepare('INSERT INTO users (public_name, token_hash, source, lang, device_model, android_version, app_version, created_ip, created_at, last_seen_at)
-                      VALUES (?, ?, "app", ?, ?, ?, ?, ?, ?, ?)')
-           ->execute([
-               $name,
-               akv_hash_token($token),
-               akv_lang(),
-               akv_clean_text((string)($b['device_model'] ?? ''), 100) ?: null,
-               akv_clean_text((string)($b['android_version'] ?? ''), 20) ?: null,
-               akv_clean_text((string)($b['app_version'] ?? ''), 20) ?: null,
-               $ip,
-               akv_now_utc(),
-               akv_now_utc(),
-           ]);
-        $id = (int)$db->lastInsertId();
-        out(['ok' => true, 'token' => $token, 'user' => ['id' => $id, 'name' => $name, 'source' => 'app']]);
+        $id = 0;
+        // přezdívky jsou unikátní – při (vzácné) kolizi náhodného jména zkusit jiné
+        for ($try = 0; $try < 6 && $id === 0; $try++) {
+            try {
+                $db->prepare('INSERT INTO users (public_name, token_hash, source, lang, device_model, android_version, app_version, created_ip, created_at, last_seen_at)
+                              VALUES (?, ?, "app", ?, ?, ?, ?, ?, ?, ?)')
+                   ->execute([
+                       akv_random_name(akv_lang()),
+                       akv_hash_token($token),
+                       akv_lang(),
+                       akv_clean_text((string)($b['device_model'] ?? ''), 100) ?: null,
+                       akv_clean_text((string)($b['android_version'] ?? ''), 20) ?: null,
+                       akv_clean_text((string)($b['app_version'] ?? ''), 20) ?: null,
+                       $ip,
+                       akv_now_utc(),
+                       akv_now_utc(),
+                   ]);
+                $id = (int)$db->lastInsertId();
+            } catch (PDOException $e) {
+                if (!akv_is_duplicate($e) || $try === 5) {
+                    throw $e;
+                }
+            }
+        }
+        out(['ok' => true, 'token' => $token, 'user' => user_out(akv_user_by_id($db, $id))]);
     }
 
     // --- můj účet
@@ -235,12 +313,23 @@ try {
         $u = current_user();
         if ($method === 'POST') {
             $b = body_json();
-            $name = akv_clean_text((string)($b['name'] ?? ''), 40);
-            if (!preg_match('/^[\p{L}\p{N}_ .-]{3,30}$/u', $name)) {
-                fail('bad_name', 422, t('Jméno musí mít 3–30 znaků (písmena, čísla, mezera, _ . -).', 'The name must have 3–30 characters (letters, digits, space, _ . -).'));
+            if (array_key_exists('name', $b)) {
+                $name = akv_clean_text((string)$b['name'], 40);
+                if ($chk = akv_name_check($db, $name, (int)$u['id'], (int)$u['is_admin'] === 1)) {
+                    fail($chk[0], $chk[0] === 'name_taken' ? 409 : 422, $chk[1]);
+                }
+                if ($name !== $u['public_name']) {
+                    try {
+                        $db->prepare('UPDATE users SET public_name = ? WHERE id = ?')->execute([$name, $u['id']]);
+                    } catch (PDOException $e) {
+                        if (akv_is_duplicate($e)) {
+                            fail('name_taken', 409, t('Tuhle přezdívku už někdo má, zkus jinou.', 'This nickname is already taken, try another one.'));
+                        }
+                        throw $e;
+                    }
+                    $u['public_name'] = $name;
+                }
             }
-            $db->prepare('UPDATE users SET public_name = ? WHERE id = ?')->execute([$name, $u['id']]);
-            $u['public_name'] = $name;
         }
         $appVersion = akv_clean_text((string)($_GET['app_version'] ?? ''), 20);
         $db->prepare('UPDATE users SET last_seen_at = ?, app_version = COALESCE(NULLIF(?, ""), app_version), lang = ? WHERE id = ?')
@@ -251,7 +340,141 @@ try {
     // --- smazání účtu (i se zprávami)
     if ($method === 'POST' && $path === 'me/delete') {
         $u = current_user();
-        $db->prepare('DELETE FROM users WHERE id = ?')->execute([$u['id']]);
+        akv_delete_account($db, $u);
+        out(['ok' => true]);
+    }
+
+    // ------------------------------------------------------------ e-mail, heslo, přihlášení
+    if ($method === 'POST' && $path === 'account/email') {
+        $u = current_user();
+        $b = body_json();
+        $email = (string)($b['email'] ?? '');
+        $password = isset($b['password']) && is_scalar($b['password']) ? (string)$b['password'] : null;
+        // zjevné chyby formuláře nespotřebují limit
+        if (akv_norm_email($email) === null) {
+            fail('email_invalid', 422, t('Tohle nevypadá jako e-mailová adresa.', 'This doesn’t look like an e-mail address.'));
+        }
+        if (empty($u['password_hash']) && ($p = akv_password_problem((string)$password))) {
+            fail('password_weak', 422, $p);
+        }
+        if (!akv_rate_ok('acc_mail', 'u' . $u['id'], 5, 3600)) {
+            fail('rate_limited', 429, t('Moc e-mailů za hodinu, zkus to prosím později.', 'Too many e-mails this hour, please try again later.'));
+        }
+        $r = akv_set_email($db, $u, $email, $password);
+        if (!$r['ok']) {
+            fail((string)$r['error'], $r['error'] === 'email_taken' ? 409 : 422, (string)$r['message']);
+        }
+        out(['ok' => true, 'user' => user_out($r['user']), 'mail_sent' => (bool)$r['mail_sent']]);
+    }
+
+    if ($method === 'POST' && $path === 'account/email/resend') {
+        $u = current_user();
+        if (empty($u['email_pending'])) {
+            fail('no_pending', 409, t('Není co potvrzovat – nejdřív zadej e-mail.', 'Nothing to confirm – enter an e-mail first.'));
+        }
+        if (!akv_rate_ok('acc_mail', 'u' . $u['id'], 5, 3600)) {
+            fail('rate_limited', 429, t('Moc e-mailů za hodinu, zkus to prosím později.', 'Too many e-mails this hour, please try again later.'));
+        }
+        $sent = akv_resend_verify($db, $u);
+        out(['ok' => true, 'user' => user_out(akv_user_by_id($db, (int)$u['id'])), 'mail_sent' => $sent]);
+    }
+
+    if ($method === 'POST' && $path === 'account/password') {
+        $u = current_user();
+        if (!akv_rate_ok('acc_pw', 'u' . $u['id'], 10, 3600)) {
+            rate_fail();
+        }
+        $b = body_json();
+        $current = isset($b['current']) && is_scalar($b['current']) ? (string)$b['current'] : null;
+        if ($err = akv_password_change($db, $u, $current, (string)($b['password'] ?? ''))) {
+            fail($err[0], $err[0] === 'wrong_password' ? 403 : 422, $err[1]);
+        }
+        out(['ok' => true, 'user' => user_out(akv_user_by_id($db, (int)$u['id']))]);
+    }
+
+    if ($method === 'POST' && $path === 'auth/login') {
+        $b = body_json();
+        $email = akv_norm_email((string)($b['email'] ?? ''));
+        if (!akv_rate_ok('login_ip', akv_client_ip(), 10, 900)
+            || ($email !== null && !akv_rate_ok('login_mail', email_subject($email), 5, 900))) {
+            fail('rate_limited', 429, t('Příliš mnoho pokusů o přihlášení, počkej 15 minut.', 'Too many sign-in attempts, wait 15 minutes.'));
+        }
+        $nu = akv_login_password($db, (string)$email, (string)($b['password'] ?? ''));
+        if (!$nu) {
+            fail('bad_login', 401, t('E-mail nebo heslo nesedí.', 'Wrong e-mail or password.'));
+        }
+        if ((int)$nu['is_banned'] === 1) {
+            fail('banned', 403, t('Účet je zablokovaný.', 'This account is blocked.'));
+        }
+        // anonymní účet, se kterým se telefon dosud hlásil: akvária pryč, sdílení vypnout, a když po něm nic nezůstalo, smazat
+        $prev = token_user();
+        if ($prev && (int)$prev['id'] !== (int)$nu['id'] && empty($prev['password_hash']) && (int)$prev['is_admin'] !== 1) {
+            $pid = (int)$prev['id'];
+            $db->prepare('DELETE FROM user_aquariums WHERE user_id = ?')->execute([$pid]); // user_stock maže FK kaskáda
+            $db->prepare('UPDATE users SET share_stats = 0, web_sync = 0 WHERE id = ?')->execute([$pid]);
+            $st = $db->prepare('SELECT EXISTS(SELECT 1 FROM ideas WHERE user_id = ?) OR EXISTS(SELECT 1 FROM idea_comments WHERE user_id = ?)
+                                       OR EXISTS(SELECT 1 FROM messages WHERE user_id = ?)');
+            $st->execute([$pid, $pid, $pid]);
+            if (!(int)$st->fetchColumn()) {
+                $db->prepare('DELETE FROM users WHERE id = ?')->execute([$pid]);
+            }
+        }
+        $token = akv_new_token();
+        $device = akv_clean_text((string)($b['device_model'] ?? ''), 100);
+        $android = akv_clean_text((string)($b['android_version'] ?? ''), 20);
+        $appVersion = akv_clean_text((string)($b['app_version'] ?? ''), 20);
+        $label = trim($device . ($android !== '' ? ' / Android ' . $android : ''));
+        $now = akv_now_utc();
+        $db->prepare('INSERT INTO user_tokens (user_id, token_hash, label, created_at, last_used_at) VALUES (?, ?, ?, ?, ?)')
+           ->execute([$nu['id'], akv_hash_token($token), $label !== '' ? mb_substr($label, 0, 100) : null, $now, $now]);
+        $db->prepare('UPDATE users SET last_seen_at = ?, device_model = COALESCE(NULLIF(?, ""), device_model),
+                             android_version = COALESCE(NULLIF(?, ""), android_version), app_version = COALESCE(NULLIF(?, ""), app_version)
+                       WHERE id = ?')
+           ->execute([$now, $device, $android, $appVersion, $nu['id']]);
+        out(['ok' => true, 'token' => $token, 'user' => user_out(akv_user_by_id($db, (int)$nu['id']))]);
+    }
+
+    if ($method === 'POST' && $path === 'auth/logout') {
+        $u = current_user();
+        if ($u['_user_token_id'] !== null) {
+            $db->prepare('DELETE FROM user_tokens WHERE id = ?')->execute([$u['_user_token_id']]);
+        } else {
+            // původní token z registrace: bez ověřeného e-mailu a hesla by se k účtu už nikdo nevrátil
+            if (!akv_user_verified($u) || empty($u['password_hash'])) {
+                fail('no_password', 409, t(
+                    'Bez e-mailu a hesla by ses k účtu už nevrátil(a). Nejdřív si nastav e-mail a heslo, nebo účet smaž.',
+                    'Without an e-mail and password you couldn’t get back to this account. Set them first, or delete the account.'
+                ));
+            }
+            $db->prepare('UPDATE users SET token_hash = NULL WHERE id = ?')->execute([$u['id']]);
+        }
+        out(['ok' => true]);
+    }
+
+    if ($method === 'POST' && $path === 'auth/forgot') {
+        $b = body_json();
+        $email = akv_norm_email((string)($b['email'] ?? ''));
+        if (!akv_rate_ok('forgot_ip', akv_client_ip(), 5, 3600)
+            || ($email !== null && !akv_rate_ok('forgot_mail', email_subject($email), 3, 3600))) {
+            fail('rate_limited', 429, t('Moc žádostí o nové heslo, zkus to prosím za hodinu.', 'Too many password reset requests, please try again in an hour.'));
+        }
+        // vždy stejná odpověď, e-mail se posílá až po odeslání odpovědi
+        out_then(['ok' => true], function () use ($db, $email) {
+            if ($email !== null) {
+                akv_request_reset($db, $email);
+            }
+        });
+    }
+
+    if ($method === 'POST' && $path === 'auth/reset') {
+        if (!akv_rate_ok('reset_ip', akv_client_ip(), 20, 3600)) {
+            rate_fail();
+        }
+        $b = body_json();
+        $r = akv_reset_password($db, (string)($b['token'] ?? ''), (string)($b['password'] ?? ''));
+        if (!$r['ok']) {
+            fail((string)$r['error'], $r['error'] === 'password_weak' ? 422 : 404, (string)$r['message']);
+        }
         out(['ok' => true]);
     }
 
@@ -339,6 +562,16 @@ try {
                 $res['admin']['ideas'] = array_map(fn($r) => idea_out($r), $st->fetchAll());
             }
         }
+        if ($u && isset($_GET['tank_after'])) {
+            $te = akv_tank_events($db, (int)$u['id'], max(0, (int)$_GET['tank_after']));
+            $st = $db->prepare('SELECT t.id, t.version FROM shared_tanks t JOIN shared_tank_members m ON m.tank_id = t.id WHERE m.user_id = ?');
+            $st->execute([$u['id']]);
+            $versions = [];
+            foreach ($st->fetchAll() as $r) {
+                $versions[(string)(int)$r['id']] = (int)$r['version'];
+            }
+            $res['tanks'] = $te + ['versions' => (object)$versions];
+        }
         $res['version'] = akv_version_info();
         out($res);
     }
@@ -355,6 +588,7 @@ try {
             (bool)$a,
             (int)($_GET['limit'] ?? 50),
             (int)($_GET['offset'] ?? 0),
+            akv_req_langs(),
         );
         $voted = ideas_voted($db, $u, array_column($rows, 'id'));
         out(['ok' => true, 'ideas' => array_map(fn($r) => idea_out($r, $voted, $u), $rows)]);
@@ -362,7 +596,9 @@ try {
 
     if ($path === 'ideas' && $method === 'POST') {
         $u = current_user();
+        require_verified($u);
         $b = body_json();
+        $ilang = in_array($b['lang'] ?? null, ['cs', 'en'], true) ? $b['lang'] : akv_lang();
         $title = akv_clean_text((string)($b['title'] ?? ''), 100);
         $body = akv_clean_text((string)($b['body'] ?? ''), 2000);
         if (mb_strlen($title) < 4) {
@@ -378,8 +614,8 @@ try {
             fail('rate_limited', 429, t('Dnes už jsi přidal(a) hodně nápadů, zkus to prosím později.', 'You’ve posted a lot of ideas today, please try again later.'));
         }
         $now = akv_now_utc();
-        $db->prepare('INSERT INTO ideas (user_id, title, body, created_at, last_activity_at) VALUES (?, ?, ?, ?, ?)')
-           ->execute([$u['id'], $title, $body, $now, $now]);
+        $db->prepare('INSERT INTO ideas (user_id, lang, title, body, created_at, last_activity_at) VALUES (?, ?, ?, ?, ?, ?)')
+           ->execute([$u['id'], $ilang, $title, $body, $now, $now]);
         $id = (int)$db->lastInsertId();
         // autor dává svému nápadu automaticky první lajk
         $db->prepare('INSERT INTO idea_votes (idea_id, user_id, created_at) VALUES (?, ?, ?)')->execute([$id, $u['id'], $now]);
@@ -393,6 +629,7 @@ try {
 
     if (preg_match('#^ideas/(\d+)/vote$#', $path, $m) && $method === 'POST') {
         $u = current_user();
+        require_verified($u);
         $id = (int)$m[1];
         $i = akv_idea_get($db, $id);
         if (!$i || $i['is_hidden']) {
@@ -415,6 +652,9 @@ try {
     if (preg_match('#^ideas/(\d+)/comments$#', $path, $m) && $method === 'POST') {
         $a = current_admin(false);
         $u = $a ? current_user(false) : current_user();
+        if (!$a) {
+            require_verified($u);
+        }
         $id = (int)$m[1];
         $i = akv_idea_get($db, $id);
         if (!$i || ($i['is_hidden'] && !$a)) {
@@ -513,6 +753,9 @@ try {
         $b = body_json();
         $share = !empty($b['share_stats']) ? 1 : 0;
         $web = !empty($b['web_sync']) ? 1 : 0;
+        if ($share) {
+            require_verified($u);
+        }
         $db->prepare('UPDATE users SET share_stats = ?, web_sync = ? WHERE id = ?')->execute([$share, $web, $u['id']]);
         // bez souhlasu se nic neukládá a dřív nasdílená akvária se smažou
         $n = akv_sync_aquariums($db, (int)$u['id'], ($share || $web) ? (array)($b['aquariums'] ?? []) : []);
@@ -554,11 +797,12 @@ try {
 
     if ($path === 'community/rate' && $method === 'POST') {
         $u = current_user();
+        require_verified($u);
         if (!akv_rate_ok('comm_rate', 'u' . $u['id'], 300, 3600)) {
             fail('rate_limited', 429, t('Moc hodnocení najednou, dej si chvilku pauzu.', 'Too many ratings at once, take a short break.'));
         }
         $b = body_json();
-        $sa = $b['a'] ?? null;
+        $sa =$b['a'] ?? null;
         $sb = $b['b'] ?? null;
         if (!akv_valid_species($sa) || !akv_valid_species($sb) || $sa === $sb) {
             fail('bad_species', 422, t('Neznámý druh.', 'Unknown species.'));
@@ -579,11 +823,12 @@ try {
 
     if ($path === 'community/temper' && $method === 'POST') {
         $u = current_user();
+        require_verified($u);
         if (!akv_rate_ok('comm_rate', 'u' . $u['id'], 300, 3600)) {
             fail('rate_limited', 429, t('Moc hodnocení najednou, dej si chvilku pauzu.', 'Too many ratings at once, take a short break.'));
         }
         $b = body_json();
-        $sp = $b['species'] ?? null;
+        $sp =$b['species'] ?? null;
         if (!akv_valid_species($sp)) {
             fail('bad_species', 422, t('Neznámý druh.', 'Unknown species.'));
         }
@@ -633,33 +878,16 @@ try {
         $db->prepare('INSERT INTO web_login_codes (code_hash, kind, user_id, created_at, expires_at) VALUES (?, "link", ?, ?, ?)')
            ->execute([akv_hash_token($tok), $u['id'], akv_now_utc(), gmdate('Y-m-d H:i:s', time() + AKV_LINK_MINUTES * 60)]);
         $base = rtrim((string)(akv_config()['public_url'] ?? 'https://opicebot.cz/akvarko'), '/');
-        out(['ok' => true, 'url' => $base . '/ucet?t=' . $tok . '&lang=' . akv_lang()]);
+        $next = body_json()['next'] ?? null;
+        out(['ok' => true, 'url' => $base . '/ucet?t=' . $tok . '&lang=' . akv_lang() . ($next === 'admin' ? '&next=admin' : '')]);
     }
 
     // ------------------------------------------------------------ admin
     if ($path === 'admin/login' && $method === 'POST') {
-        $ip = akv_client_ip();
-        if (!akv_rate_ok('admin_login', $ip, 10, 900)) {
-            fail('rate_limited', 429, t('Příliš mnoho pokusů, počkej 15 minut.', 'Too many attempts, wait 15 minutes.'));
-        }
-        $b = body_json();
-        $st = $db->prepare('SELECT * FROM admins WHERE username = ?');
-        $st->execute([(string)($b['username'] ?? '')]);
-        $a = $st->fetch();
-        if (!$a || !password_verify((string)($b['password'] ?? ''), $a['password_hash'])) {
-            fail('bad_login', 401, t('Špatné jméno nebo heslo.', 'Wrong name or password.'));
-        }
-        $token = akv_new_token();
-        $label = akv_clean_text((string)($b['device'] ?? 'Android'), 100);
-        $db->prepare('INSERT INTO admin_tokens (admin_id, token_hash, label, created_at) VALUES (?, ?, ?, ?)')
-           ->execute([$a['id'], akv_hash_token($token), $label, akv_now_utc()]);
-        $db->prepare('UPDATE admins SET last_login_at = ? WHERE id = ?')->execute([akv_now_utc(), $a['id']]);
-        out(['ok' => true, 'admin_token' => $token, 'admin' => ['id' => (int)$a['id'], 'username' => $a['username']]]);
+        fail('gone', 410, t('Admin se přihlašuje běžným účtem.', 'Admins sign in with a regular account.'));
     }
 
     if ($path === 'admin/logout' && $method === 'POST') {
-        $a = current_admin();
-        $db->prepare('DELETE FROM admin_tokens WHERE id = ?')->execute([$a['token_id']]);
         out(['ok' => true]);
     }
 
@@ -735,6 +963,11 @@ try {
             'messages' => array_map('msg_out', $st->fetchAll()),
         ]);
     }
+
+    // komunitní knihovna ryb (vlastní soubor, ať se API nepere o jeden soubor)
+    require dirname(__DIR__) . '/_lib/species_routes.php';
+    // sdílená (rodinná) akvária
+    require dirname(__DIR__) . '/_lib/tank_routes.php';
 
     fail('not_found', 404, t('Neznámý endpoint.', 'Unknown endpoint.'));
 } catch (Throwable $e) {

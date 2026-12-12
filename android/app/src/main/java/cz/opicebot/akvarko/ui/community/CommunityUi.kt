@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.SentimentVeryDissatisfied
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.ThumbsUpDown
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +56,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -112,6 +115,8 @@ private fun pairKey(a: String, b: String) = if (a < b) "$a|$b" else "$b|$a"
 fun SpeciesCommunitySection(species: Species, onOpenSpecies: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    val canRate = settings?.verified == true
     var data by remember(species.id) { mutableStateOf<CommunitySpecies?>(null) }
     var error by remember(species.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(species.id) {
@@ -130,7 +135,7 @@ fun SpeciesCommunitySection(species: Species, onOpenSpecies: (String) -> Unit) {
                 else -> {
                     IconLine(
                         Icons.Rounded.Groups,
-                        d.keepers?.let { n -> tr("Chová ho $n ${plural(n, "člověk", "lidé", "lidí", "", "")} v Akvárku.", "$n Akvárko ${plural(n, "", "", "", "user keeps", "users keep")} it.") }
+                        d.keepers?.let { n -> tr("Chová ho $n ${plural(n, "člověk", "lidé", "lidí", "", "")} v Akvárku.", "$n Aquarko ${plural(n, "", "", "", "user keeps", "users keep")} it.") }
                             ?: tr("Zatím ho chovají méně než 3 lidé, kteří přispívají do mapy.", "Fewer than 3 contributing keepers have it so far."),
                         style = MaterialTheme.typography.bodyMedium,
                         tint = MaterialTheme.colorScheme.primary,
@@ -150,6 +155,7 @@ fun SpeciesCommunitySection(species: Species, onOpenSpecies: (String) -> Unit) {
                             Pill(
                                 selected = on,
                                 color = temperColor(t),
+                                enabled = canRate,
                                 onClick = {
                                     val new = if (on) null else t
                                     val before = d
@@ -167,6 +173,7 @@ fun SpeciesCommunitySection(species: Species, onOpenSpecies: (String) -> Unit) {
                             }
                         }
                     }
+                    if (settings != null && !canRate) VerifyHint(Modifier.padding(top = 8.dp))
 
                     val kept = d.partners.filter { it.users != null }.take(6)
                     if (kept.isNotEmpty()) {
@@ -223,6 +230,7 @@ fun TankCommunitySection(items: List<StockItem>, onOpenSpecies: (String) -> Unit
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    val canRate = settings?.verified == true
     var data by remember(ids) { mutableStateOf<CommunitySimilar?>(null) }
     var error by remember(ids) { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -266,6 +274,7 @@ fun TankCommunitySection(items: List<StockItem>, onOpenSpecies: (String) -> Unit
 
                     if (ids.size >= 2) {
                         Label(tr("Jak se ti spolu snáší?", "How do they get along for you?"))
+                        if (settings != null && !canRate) VerifyHint(Modifier.padding(bottom = 4.dp))
                         val pairs = buildList { for (i in ids.indices) for (j in i + 1 until ids.size) add(ids[i] to ids[j]) }.take(15)
                         pairs.forEach { (a, b) ->
                             val sa = AppGraph.species[a] ?: return@forEach
@@ -273,7 +282,7 @@ fun TankCommunitySection(items: List<StockItem>, onOpenSpecies: (String) -> Unit
                             val key = pairKey(a, b)
                             val mine = d.mine[key]
                             val exp = d.pairs.firstOrNull { pairKey(it.a, it.b) == key }
-                            PairRow(sa, sb, mine, exp?.good ?: 0, exp?.mixed ?: 0, exp?.bad ?: 0) { value ->
+                            PairRow(sa, sb, mine, exp?.good ?: 0, exp?.mixed ?: 0, exp?.bad ?: 0, enabled = canRate) { value ->
                                 val new = if (mine == value) null else value
                                 val before = d
                                 data = d.copy(mine = if (new == null) d.mine - key else d.mine + (key to new))
@@ -287,11 +296,14 @@ fun TankCommunitySection(items: List<StockItem>, onOpenSpecies: (String) -> Unit
                     }
 
                     val s = settings
-                    if (s != null && !s.shareStats) {
+                    if (s != null && !(s.shareStats && s.verified)) {
                         Text(
-                            tr(
+                            if (s.verified) tr(
                                 "Tvoje akvárium se do počtů nezapočítává. Zapnout můžeš v Nastavení → Přispívat do komunitní mapy.",
                                 "Your aquarium isn’t counted. Turn it on in Settings → Contribute to the community map.",
+                            ) else tr(
+                                "Tvoje akvárium se do počtů nezapočítává. Přispívat můžou ověřené účty – Nastavení → Účet.",
+                                "Your aquarium isn’t counted. Only verified accounts can contribute – Settings → Account.",
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -319,7 +331,7 @@ fun TankCommunitySection(items: List<StockItem>, onOpenSpecies: (String) -> Unit
 }
 
 @Composable
-private fun PairRow(a: Species, b: Species, mine: Int?, good: Int, mixed: Int, bad: Int, onRate: (Int) -> Unit) {
+private fun PairRow(a: Species, b: Species, mine: Int?, good: Int, mixed: Int, bad: Int, enabled: Boolean, onRate: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(52.dp).height(32.dp)) {
@@ -333,23 +345,24 @@ private fun PairRow(a: Species, b: Species, mine: Int?, good: Int, mixed: Int, b
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RateButton(Icons.Rounded.ThumbUp, tr("v pohodě", "fine"), OkColor, mine == 1, Modifier.weight(1f)) { onRate(1) }
-            RateButton(Icons.Rounded.ThumbsUpDown, tr("občas potíže", "some trouble"), WarnColor, mine == 0, Modifier.weight(1f)) { onRate(0) }
-            RateButton(Icons.Rounded.ThumbDown, tr("špatně", "bad"), BadColor, mine == -1, Modifier.weight(1f)) { onRate(-1) }
+            RateButton(Icons.Rounded.ThumbUp, tr("v pohodě", "fine"), OkColor, mine == 1, enabled, Modifier.weight(1f)) { onRate(1) }
+            RateButton(Icons.Rounded.ThumbsUpDown, tr("občas potíže", "some trouble"), WarnColor, mine == 0, enabled, Modifier.weight(1f)) { onRate(0) }
+            RateButton(Icons.Rounded.ThumbDown, tr("špatně", "bad"), BadColor, mine == -1, enabled, Modifier.weight(1f)) { onRate(-1) }
         }
     }
 }
 
 @Composable
-private fun RateButton(icon: ImageVector, label: String, color: Color, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun RateButton(icon: ImageVector, label: String, color: Color, selected: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val scale by animateFloatAsState(if (selected) 1f else 0.96f, label = "rate")
     Row(
         modifier
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) color.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f))
             .border(1.dp, color.copy(alpha = if (selected) 1f else 0.45f), RoundedCornerShape(14.dp))
-            .clickable { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
+            .clickable(enabled = enabled) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
             .padding(horizontal = 6.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -396,14 +409,15 @@ private fun TemperBars(v: TemperVotes) {
 }
 
 @Composable
-private fun Pill(selected: Boolean, color: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun Pill(selected: Boolean, color: Color, enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
     val haptic = LocalHapticFeedback.current
     Row(
         Modifier
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(CircleShape)
             .background(if (selected) color.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.12f))
             .border(1.dp, color.copy(alpha = if (selected) 1f else 0.5f), CircleShape)
-            .clickable { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
+            .clickable(enabled = enabled) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
@@ -424,6 +438,26 @@ private fun SpeciesPill(s: Species, label: String, onClick: () -> Unit) {
         Spacer(Modifier.width(7.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/**
+ * Krátká nápověda u zamčených komunitních akcí (zápis smí jen ověřený účet, čtení je veřejné).
+ * Použitelné i jinde (nápady, knihovna ryb).
+ */
+@Composable
+fun VerifyHint(
+    modifier: Modifier = Modifier,
+    text: String = tr("Hodnotit můžou ověřené účty – Nastavení → Účet.", "Only verified accounts can rate – Settings → Account."),
+    style: TextStyle = MaterialTheme.typography.labelMedium,
+) {
+    IconLine(
+        Icons.Rounded.VerifiedUser,
+        text,
+        modifier = modifier,
+        style = style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        tint = WarnColor,
+    )
 }
 
 @Composable

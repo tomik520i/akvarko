@@ -5,6 +5,8 @@ import cz.opicebot.akvarko.BuildConfig
 import cz.opicebot.akvarko.i18n.AppLang
 import cz.opicebot.akvarko.i18n.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -28,6 +30,14 @@ data class ApiUser(
     val source: String = "app",
     @SerialName("share_stats") val shareStats: Boolean = false,
     @SerialName("web_sync") val webSync: Boolean = false,
+    /** ověřený e-mail (jinak null) – vidí ho jen majitel účtu */
+    val email: String? = null,
+    /** e-mail čekající na potvrzení odkazem */
+    @SerialName("email_pending") val emailPending: String? = null,
+    /** ověřený účet smí zapisovat do komunity */
+    val verified: Boolean = false,
+    @SerialName("has_password") val hasPassword: Boolean = false,
+    @SerialName("is_admin") val isAdmin: Boolean = false,
 )
 
 @Serializable
@@ -79,6 +89,13 @@ data class RegisterResponse(val token: String, val user: ApiUser)
 @Serializable
 data class MeResponse(val user: ApiUser)
 
+/** Odpověď účtových akcí (e-mail, heslo). `mailSent` chybí-li, bereme jako odesláno. */
+@Serializable
+data class AccountResponse(val user: ApiUser? = null, @SerialName("mail_sent") val mailSent: Boolean? = null)
+
+@Serializable
+data class LoginResponse(val token: String, val user: ApiUser)
+
 @Serializable
 data class MessagesResponse(val messages: List<ApiMessage> = emptyList())
 
@@ -90,6 +107,9 @@ data class PollUser(
     val messages: List<ApiMessage> = emptyList(),
     @SerialName("idea_comments") val ideaComments: List<IdeaComment> = emptyList(),
     @SerialName("idea_comments_max") val ideaCommentsMax: Long = 0,
+    /** volitelně stav účtu (pokud ho server v pollu posílá) */
+    val verified: Boolean? = null,
+    @SerialName("is_admin") val isAdmin: Boolean? = null,
 )
 
 @Serializable
@@ -115,6 +135,8 @@ data class Idea(
     val mine: Boolean = false,
     val voted: Boolean = false,
     val hidden: Boolean = false,
+    /** jazyk příspěvku: cs | en */
+    val lang: String = "cs",
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("last_activity_at") val lastActivityAt: String? = null,
 )
@@ -143,10 +165,13 @@ data class IdeaDetail(val idea: Idea, val comments: List<IdeaComment> = emptyLis
 data class VoteResponse(val votes: Int = 0, val voted: Boolean = false)
 
 @Serializable
-data class PollResponse(val user: PollUser? = null, val admin: PollAdmin? = null, val version: VersionInfo? = null)
-
-@Serializable
-data class AdminLoginResponse(@SerialName("admin_token") val adminToken: String)
+data class PollResponse(
+    val user: PollUser? = null,
+    val admin: PollAdmin? = null,
+    val version: VersionInfo? = null,
+    /** rodinný režim: události krmení ostatních + verze mých sdílených akvárií */
+    val tanks: PollTanks? = null,
+)
 
 @Serializable
 data class ThreadsResponse(val threads: List<ApiThread> = emptyList())
@@ -239,7 +264,16 @@ class Api(private val settings: SettingsStore) {
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val base = BuildConfig.API_BASE
 
-    private suspend fun request(
+    /** čas posledního úspěšného načtení stavu účtu (me) – kvůli zbytečně častým dotazům */
+    @Volatile private var accountRefreshedAt = 0L
+    private val registerLock = Mutex()
+
+    /**
+     * Společné volání API (používá i SpeciesApi.kt).
+     * Admin práva plynou z běžného účtu (Bearer), [admin] = true jen vynutí poslání tokenu.
+     * Chyba `verify_required` (účet není ověřený) na pozadí obnoví stav účtu, ať UI hned ukáže správný stav.
+     */
+    internal suspend fun request(
         method: String,
         path: String,
         body: JsonObject? = null,
@@ -254,8 +288,7 @@ class Api(private val settings: SettingsStore) {
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-Akv-Lang", AppLang.code)
             setRequestProperty("User-Agent", "Akvarko/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})")
-            if (auth && s.userToken != null) setRequestProperty("Authorization", "Bearer ${s.userToken}")
-            if (admin && s.adminToken != null) setRequestProperty("X-Admin-Token", s.adminToken)
+            if ((auth || admin) && s.userToken != null) setRequestProperty("Authorization", "Bearer ${s.userToken}")
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -271,41 +304,161 @@ class Api(private val settings: SettingsStore) {
                 throw ApiException(code, err?.error ?: "http_$code", err?.message?.ifBlank { null } ?: tr("Chyba serveru ($code)", "Server error ($code)"), err?.ideaId)
             }
             text
+        } catch (e: ApiException) {
+            // server tvrdí, že účet není ověřený -> obnovit stav účtu (zamkne zápisy v UI), chybu předat dál
+            if (e.error == "verify_required" && path != "me" && !path.startsWith("me?")) {
+                runCatching { conn.disconnect(); me() }
+            }
+            throw e
         } finally {
             conn.disconnect()
         }
     }
 
+    /** Uloží stav účtu z odpovědi serveru; když se účet právě stal adminem, nastaví výchozí bod schránky. */
+    private suspend fun storeAccount(u: ApiUser) {
+        val before = settings.get()
+        if (u.isAdmin && !before.isAdmin) {
+            val maxId = runCatching { adminThreads().maxOfOrNull { it.lastId } ?: 0L }.getOrDefault(0L)
+            settings.setAdminBaseline(maxId)
+        }
+        if (u.name.isNotBlank()) settings.setUserName(u.name)
+        settings.setAccount(u.email, u.emailPending, u.verified, u.hasPassword, u.isAdmin)
+        accountRefreshedAt = System.currentTimeMillis()
+    }
+
+    private fun deviceInfo(): Map<String, String> = mapOf(
+        "device_model" to "${Build.MANUFACTURER} ${Build.MODEL}",
+        "android_version" to Build.VERSION.RELEASE,
+        "app_version" to BuildConfig.VERSION_NAME,
+    )
+
     /** Zajistí anonymní účet – při prvním spuštění ho vytvoří. */
     suspend fun ensureRegistered(): AppSettings {
-        val s = settings.get()
-        if (s.userToken != null) return s
-        val body = buildJsonObject {
-            put("device_model", "${Build.MANUFACTURER} ${Build.MODEL}")
-            put("android_version", Build.VERSION.RELEASE)
-            put("app_version", BuildConfig.VERSION_NAME)
+        settings.get().let { if (it.userToken != null) return it }
+        registerLock.withLock { // poll a obnova účtu při startu běží souběžně – ať nevzniknou dva účty
+            val s = settings.get()
+            if (s.userToken != null) return s
+            val body = buildJsonObject { deviceInfo().forEach { (k, v) -> put(k, v) } }
+            val r = json.decodeFromString<RegisterResponse>(request("POST", "register", body, auth = false))
+            settings.setUser(r.token, r.user.id, r.user.name)
+            settings.setAccount(null, null, verified = false, hasPassword = false, isAdmin = false)
+            return settings.get()
         }
-        val r = json.decodeFromString<RegisterResponse>(request("POST", "register", body, auth = false))
-        settings.setUser(r.token, r.user.id, r.user.name)
-        return settings.get()
     }
 
+    /** Můj účet ze serveru – uloží i stav účtu (e-mail, ověření, admin). */
     suspend fun me(): ApiUser {
         ensureRegistered()
-        return json.decodeFromString<MeResponse>(request("GET", "me?app_version=${BuildConfig.VERSION_NAME}")).user
+        try {
+            val u = json.decodeFromString<MeResponse>(request("GET", "me?app_version=${BuildConfig.VERSION_NAME}")).user
+            storeAccount(u)
+            return u
+        } catch (e: ApiException) {
+            // token už neplatí (účet smazaný) -> příště se založí nový anonymní
+            if (e.code == 401 && e.error == "unauthorized") settings.clearUser()
+            throw e
+        }
     }
 
+    /**
+     * Obnoví stav účtu na pozadí (při startu, otevření Nastavení / Komunity). Chyby sítě ignoruje.
+     * Když se stav načetl před méně než [maxAgeMs] ms, nedělá nic. Vrací účet nebo null.
+     */
+    suspend fun refreshAccount(maxAgeMs: Long = 15_000): ApiUser? {
+        if (System.currentTimeMillis() - accountRefreshedAt < maxAgeMs) return null
+        return runCatching { me() }.getOrNull()
+    }
+
+    /** Změna přezdívky. Chyby serveru: name_invalid (422), name_taken (409) – hláška je v [ApiException.message]. */
     suspend fun rename(name: String): ApiUser {
         ensureRegistered()
         val u = json.decodeFromString<MeResponse>(request("POST", "me", buildJsonObject { put("name", name) })).user
-        settings.setUserName(u.name)
+        storeAccount(u)
         return u
     }
 
     suspend fun deleteAccount() {
         if (settings.get().userToken == null) return
         request("POST", "me/delete", JsonObject(emptyMap()))
-        settings.setUser(null, 0, null)
+        settings.clearUser()
+    }
+
+    // ------------------------------------------------------------- e-mail, heslo, přihlášení
+
+    /**
+     * Přidá / změní e-mail (pošle ověřovací odkaz). [password] je povinné, pokud účet ještě nemá heslo.
+     * Vrací, jestli server e-mail odeslal. Chyby: email_invalid, password_weak, email_taken, rate_limited.
+     */
+    suspend fun setEmail(email: String, password: String? = null): Boolean {
+        ensureRegistered()
+        val b = buildJsonObject {
+            put("email", email.trim())
+            if (password != null) put("password", password)
+        }
+        val r = json.decodeFromString<AccountResponse>(request("POST", "account/email", b))
+        r.user?.let { storeAccount(it) } ?: refreshAccount(0)
+        return r.mailSent ?: true
+    }
+
+    /** Znovu pošle ověřovací odkaz na čekající e-mail. Vrací, jestli se odeslal. */
+    suspend fun resendVerify(): Boolean {
+        val r = json.decodeFromString<AccountResponse>(request("POST", "account/email/resend", JsonObject(emptyMap())))
+        r.user?.let { storeAccount(it) }
+        return r.mailSent ?: true
+    }
+
+    /** Změna (nebo první nastavení) hesla. [current] je povinné, pokud heslo už existuje (jinak wrong_password). */
+    suspend fun changePassword(current: String?, new: String) {
+        val b = buildJsonObject {
+            if (current != null) put("current", current)
+            put("password", new)
+        }
+        val r = json.decodeFromString<AccountResponse>(request("POST", "account/password", b))
+        r.user?.let { storeAccount(it) } ?: refreshAccount(0)
+    }
+
+    /**
+     * Přihlášení k existujícímu (ověřenému) účtu e-mailem a heslem. Pošle i Bearer dosavadního účtu z tohoto telefonu –
+     * server pak anonymní účet uklidí. Nový token i stav účtu uloží. Chyby: bad_login (401), rate_limited.
+     */
+    suspend fun login(email: String, password: String): ApiUser {
+        val b = buildJsonObject {
+            put("email", email.trim())
+            put("password", password)
+            deviceInfo().forEach { (k, v) -> put(k, v) }
+        }
+        val r = json.decodeFromString<LoginResponse>(request("POST", "auth/login", b))
+        settings.setUser(r.token, r.user.id, r.user.name)
+        settings.setAccount(null, null, verified = false, hasPassword = false, isAdmin = false)
+        storeAccount(r.user)
+        // staré odpovědi admina tohohle účtu nehlásit jako nové
+        runCatching {
+            myMessages().filter { it.sender == "admin" }.maxOfOrNull { it.id }?.let { settings.setLastUserMsgId(it) }
+        }
+        return r.user
+    }
+
+    /**
+     * Odhlášení z tohoto telefonu: zneplatní token na serveru a založí nový anonymní účet.
+     * Bez internetu vyhodí výjimku (token by na serveru zůstal platný).
+     */
+    suspend fun logout() {
+        if (settings.get().userToken != null) {
+            try {
+                request("POST", "auth/logout", JsonObject(emptyMap()))
+            } catch (e: ApiException) {
+                // 4xx = token už neplatí – nevadí, odhlásit i tak; chyba serveru (5xx) -> zkusit později
+                if (e.code >= 500) throw e
+            }
+        }
+        settings.clearUser()
+        runCatching { ensureRegistered() } // nový anonymní účet; když nevyjde, založí se při dalším volání
+    }
+
+    /** Pošle odkaz na obnovu hesla (server vždy odpoví ok – nic neprozradí). */
+    suspend fun forgotPassword(email: String) {
+        request("POST", "auth/forgot", buildJsonObject { put("email", email.trim()) }, auth = false)
     }
 
     suspend fun myMessages(): List<ApiMessage> {
@@ -329,30 +482,36 @@ class Api(private val settings: SettingsStore) {
         val s = settings.get()
         val q = "poll?user_after=${s.lastUserMsgId}&admin_after=${s.lastAdminMsgId}" +
             (if (s.lastIdeaCommentId >= 0) "&ideas_after=${s.lastIdeaCommentId}" else "") +
-            (if (s.lastAdminIdeaId >= 0) "&admin_ideas_after=${s.lastAdminIdeaId}" else "")
-        return json.decodeFromString(request("GET", q, auth = s.userToken != null, admin = s.adminToken != null))
+            (if (s.lastAdminIdeaId >= 0) "&admin_ideas_after=${s.lastAdminIdeaId}" else "") +
+            (if (s.userToken != null && TankShare.hasLinks()) "&tank_after=${maxOf(0L, s.lastTankEventId)}" else "")
+        return json.decodeFromString(request("GET", q, auth = s.userToken != null))
     }
 
     suspend fun version(): VersionInfo? =
         json.decodeFromString<PollResponse>(request("GET", "version", auth = false)).version
 
     // ------------------------------------------------------------- fórum nápadů
-    /** sort: top | new | active, status: open | all | new | planned | progress | done | declined */
+    /**
+     * sort: top | new | active, status: open | all | new | planned | progress | done | declined.
+     * Jazyk příspěvků podle Nastavení ([AppSettings.contentLangs]: cs | en | cs,en).
+     */
     suspend fun ideas(sort: String, status: String, q: String = ""): List<Idea> {
         runCatching { ensureRegistered() } // kvůli značce „už jsem lajkl“; seznam jde načíst i bez účtu
-        val query = "ideas?sort=$sort&status=$status" +
+        val langs = settings.get().contentLangs
+        val query = "ideas?sort=$sort&status=$status&langs=" + java.net.URLEncoder.encode(langs, "UTF-8") +
             (if (q.isNotBlank()) "&q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else "")
-        return json.decodeFromString<IdeasResponse>(request("GET", query, admin = true)).ideas
+        return json.decodeFromString<IdeasResponse>(request("GET", query)).ideas
     }
 
     suspend fun idea(id: Long): IdeaDetail {
         runCatching { ensureRegistered() }
-        return json.decodeFromString(request("GET", "ideas/$id", admin = true))
+        return json.decodeFromString(request("GET", "ideas/$id"))
     }
 
-    suspend fun createIdea(title: String, body: String): IdeaDetail {
+    /** Nový nápad (jen ověřený účet). [lang] = jazyk příspěvku cs | en. */
+    suspend fun createIdea(title: String, body: String, lang: String = AppLang.code): IdeaDetail {
         ensureRegistered()
-        return json.decodeFromString(request("POST", "ideas", buildJsonObject { put("title", title); put("body", body) }))
+        return json.decodeFromString(request("POST", "ideas", buildJsonObject { put("title", title); put("body", body); put("lang", lang) }))
     }
 
     suspend fun voteIdea(id: Long, on: Boolean): VoteResponse {
@@ -360,18 +519,18 @@ class Api(private val settings: SettingsStore) {
         return json.decodeFromString(request("POST", "ideas/$id/vote", buildJsonObject { put("on", on) }))
     }
 
-    /** Admin (přihlášený v appce) komentuje jako „Admin“. */
+    /** Admin (účet s is_admin) komentuje jako „Admin“. */
     suspend fun commentIdea(id: Long, body: String): IdeaDetail {
         ensureRegistered()
-        return json.decodeFromString(request("POST", "ideas/$id/comments", buildJsonObject { put("body", body) }, admin = true))
+        return json.decodeFromString(request("POST", "ideas/$id/comments", buildJsonObject { put("body", body) }))
     }
 
     suspend fun deleteIdea(id: Long) {
-        request("POST", "ideas/$id/delete", JsonObject(emptyMap()), admin = true)
+        request("POST", "ideas/$id/delete", JsonObject(emptyMap()))
     }
 
     suspend fun deleteComment(id: Long): IdeaDetail =
-        json.decodeFromString(request("POST", "comments/$id/delete", JsonObject(emptyMap()), admin = true))
+        json.decodeFromString(request("POST", "comments/$id/delete", JsonObject(emptyMap())))
 
     suspend fun adminUpdateIdea(id: Long, status: String? = null, note: String? = null, hidden: Boolean? = null): IdeaDetail {
         val b = buildJsonObject {
@@ -379,11 +538,11 @@ class Api(private val settings: SettingsStore) {
             note?.let { put("admin_note", it) }
             hidden?.let { put("hidden", it) }
         }
-        return json.decodeFromString(request("POST", "admin/ideas/$id", b, admin = true))
+        return json.decodeFromString(request("POST", "admin/ideas/$id", b))
     }
 
     suspend fun adminHideComment(id: Long, hidden: Boolean): IdeaDetail =
-        json.decodeFromString(request("POST", "admin/comments/$id", buildJsonObject { put("hidden", hidden) }, admin = true))
+        json.decodeFromString(request("POST", "admin/comments/$id", buildJsonObject { put("hidden", hidden) }))
 
     // ------------------------------------------------------------- komunitní mapa
     suspend fun communitySpecies(id: String): CommunitySpecies {
@@ -447,35 +606,18 @@ class Api(private val settings: SettingsStore) {
         return json.decodeFromString<WebLinkResponse>(request("POST", "weblogin/link", JsonObject(emptyMap()))).url
     }
 
-    // ------------------------------------------------------------- admin
-    suspend fun adminLogin(username: String, password: String): String {
-        val b = buildJsonObject {
-            put("username", username); put("password", password); put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
-        }
-        val token = json.decodeFromString<AdminLoginResponse>(request("POST", "admin/login", b, auth = false)).adminToken
-        // nastavit „poslední viděnou“ zprávu, ať po přihlášení nepřijde lavina notifikací
-        settings.setAdmin(token, username, 0)
-        val maxId = runCatching { adminThreads().maxOfOrNull { it.lastId } ?: 0 }.getOrDefault(0)
-        settings.setAdmin(token, username, maxId)
-        return token
-    }
-
-    suspend fun adminLogout() {
-        runCatching { request("POST", "admin/logout", JsonObject(emptyMap()), auth = false, admin = true) }
-        settings.setAdmin(null, null, 0)
-    }
-
+    // ------------------------------------------------------------- admin (účet s is_admin, žádné zvláštní přihlášení)
     suspend fun adminThreads(): List<ApiThread> =
-        json.decodeFromString<ThreadsResponse>(request("GET", "admin/threads", auth = false, admin = true)).threads
+        json.decodeFromString<ThreadsResponse>(request("GET", "admin/threads")).threads
 
     suspend fun adminThread(userId: Long): ThreadResponse =
-        json.decodeFromString(request("GET", "admin/threads/$userId", auth = false, admin = true))
+        json.decodeFromString(request("GET", "admin/threads/$userId"))
 
     suspend fun adminReply(userId: Long, body: String): ThreadResponse =
-        json.decodeFromString(request("POST", "admin/threads/$userId", buildJsonObject { put("body", body) }, auth = false, admin = true))
+        json.decodeFromString(request("POST", "admin/threads/$userId", buildJsonObject { put("body", body) }))
 
     suspend fun adminMarkRead(userId: Long) {
-        request("POST", "admin/threads/$userId/read", JsonObject(emptyMap()), auth = false, admin = true)
+        request("POST", "admin/threads/$userId/read", JsonObject(emptyMap()))
     }
 }
 

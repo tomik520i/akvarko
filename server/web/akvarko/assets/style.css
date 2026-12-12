@@ -144,6 +144,9 @@ h2 > i, h3 > i { color: var(--accent); margin-right: 6px; }
 .btn.small { padding: 6px 14px; font-size: 14px; }
 .btn.support { background: linear-gradient(160deg, #ff9ab85c, #e91e6345 45%, #ff5c8a38); border-color: #ffc1d4aa; }
 .btn.support:hover { background-color: #ff5c8a26; }
+.btn.danger { background: linear-gradient(160deg, #ff6b6b66, #c6282855 50%, #ff5c5c33); border-color: #ffb4b4aa; }
+.btn.danger:hover { background-color: #ff4d4d33; }
+.danger-zone { border-color: #ff8a8a66; }
 .foot .btn.support { color: #fff; margin-bottom: 12px; }
 .support-card { background: linear-gradient(125deg, #ffd6e214, #ff5c8a0c 45%, #95d8ee08), var(--glass); }
 @media (prefers-reduced-motion: reduce) { .btn, .card.lift { transition: none; } }
@@ -496,3 +499,28 @@ ol.steps.compact > li::before { top: 8px; width: 30px; height: 30px; }
 .acc-msgs li.from-admin { background: #8ff5e014; border: 1px solid #8ff5e044; }
 .acc-msgs p { margin: 4px 0 0 !important; }
 
+
+/* ---------- účty: přihlášení, registrace, schránka účtu ---------- */
+.wordmark { background: linear-gradient(135deg, #4fc3d4, #0f8fa1); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #4fc3d4; font-weight: 800; letter-spacing: -.02em; }
+.brand .wordmark { font-size: 22px; filter: drop-shadow(0 1px 4px #0005); }
+.hero-wordmark { display: block; width: 220px; max-width: 70%; height: auto; margin: 0 0 6px; filter: drop-shadow(0 4px 14px #0006); }
+.world-name { margin: -6px 0 10px; color: var(--muted); font-size: 15px; }
+.world-name .wordmark { font-size: 17px; }
+.top .account.admin { color: #ffd98a; }
+.auth-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; margin: 18px 0 8px; }
+.form-card { max-width: 520px; }
+.auth-grid .form-card { max-width: none; }
+.form-card h3 { margin-top: 0; }
+.hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.hint a { color: var(--accent); }
+.mail-note { font-size: 13px; margin: 14px 0 0; padding: 8px 12px; border-radius: 12px; background: #8fd8ff12; border: 1px solid #8fd8ff30; }
+.mail-note i { color: #8fd8ff; margin-right: 4px; }
+.acc-box { margin-top: 18px; }
+.acc-box .ok-ico { color: var(--ok); }
+.acc-details { margin-top: 14px; border-top: 1px solid #ddf5ff1f; padding-top: 10px; }
+.acc-details summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.acc-details .form-card { margin-top: 6px; }
+.inline-form { display: inline-block; margin: 4px 0 0; }
+.tag.pill-ok { color: var(--ok); }
+.tabs-label { align-self: center; font-size: 13px; margin-right: 2px; }
+.lang-badge { display: inline-block; vertical-align: middle; margin-left: 4px; padding: 0 7px; border-radius: 8px; font-size: 11px; font-weight: 800; letter-spacing: .05em; color: var(--muted); background: #ffffff14; border: 1px solid #ddf5ff33; }

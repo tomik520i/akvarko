@@ -2,10 +2,12 @@
 declare(strict_types=1);
 
 /*
- * Přihlášení na web účtem z appky. Heslo ani e-mail nejsou potřeba:
+ * Přihlášení na web:
  *  a) web ukáže 8místný kód, uživatel ho v appce potvrdí (Nastavení → Přihlásit na webu) a stránka se sama přihlásí,
- *  b) appka otevře jednorázový odkaz (platí 5 minut), který prohlížeč rovnou přihlásí.
+ *  b) appka otevře jednorázový odkaz (platí 5 minut), který prohlížeč rovnou přihlásí,
+ *  c) e-mail + heslo (jen ověřený e-mail; funkce v accounts.php, rate limit řeší ucet.php).
  * Přihlášení drží cookie akv_ws (náhodný token, v DB jen jeho otisk), platí 30 dní od poslední návštěvy.
+ * Admin = běžný účet s users.is_admin = 1 (akv_web_admin()).
  */
 
 const AKV_WS_COOKIE = 'akv_ws';
@@ -195,16 +197,45 @@ function akv_use_login_link(PDO $db, string $token): bool
     return true;
 }
 
-/** CSRF token pro formuláře na stránce účtu (vázaný na přihlášení). */
+/**
+ * CSRF token pro formuláře webu. Přihlášený: vázaný na přihlášení.
+ * Nepřihlášený (přihlášení heslem, registrace, zapomenuté heslo): vázaný na tajemství prohlížeče (cookie akv_wl),
+ * proto se musí zavolat ještě před výpisem stránky (může nastavit cookie).
+ */
 function akv_web_csrf(): string
 {
     $u = akv_web_user();
-    $tok = (string)($_COOKIE[AKV_WS_COOKIE] ?? '');
-    return $u ? hash_hmac('sha256', 'csrf|' . $u['web_session_id'], $tok) : '';
+    if ($u) {
+        $tok = (string)($_COOKIE[AKV_WS_COOKIE] ?? '');
+        return hash_hmac('sha256', 'csrf|' . $u['web_session_id'], $tok);
+    }
+    if (headers_sent() && !preg_match('/^[a-f0-9]{64}$/', (string)($_COOKIE[AKV_WL_COOKIE] ?? ''))) {
+        return '';
+    }
+    return hash_hmac('sha256', 'csrf-anon', akv_browser_secret());
 }
 
 function akv_web_csrf_ok(): bool
 {
     $c = akv_web_csrf();
     return $c !== '' && hash_equals($c, (string)($_POST['csrf'] ?? ''));
+}
+
+/** Přihlášený admin webu (běžný účet s is_admin = 1), nebo null. */
+function akv_web_admin(): ?array
+{
+    $u = akv_web_user();
+    return ($u && (int)($u['is_admin'] ?? 0) === 1) ? $u : null;
+}
+
+/** Kam po přihlášení: jediná povolená hodnota ?next= je „admin“ (žádné otevřené přesměrování). */
+function akv_web_next(): string
+{
+    $n = $_POST['next'] ?? $_GET['next'] ?? '';
+    return $n === 'admin' ? 'admin' : '';
+}
+
+function akv_web_after_login_url(): string
+{
+    return akv_web_next() === 'admin' ? '/akvarko/admin/' : '/akvarko/ucet';
 }

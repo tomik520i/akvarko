@@ -1,5 +1,7 @@
-Czech and English – the app follows your phone’s language and country, switch it in Settings
-Community map: anonymously see how many people keep a similar mix and what they add
-Rate how species behave and how fish pairs get along (anonymous, no names)
-Log in on the website with your app account – code or link, no password – with an overview of your tanks
-Icons instead of emoji and lots of small design improvements
+Optional e-mail and password for your account – with password reset and sign-in on another phone or on the web
+Community (map, ratings, ideas, fish library) only for verified accounts, reading stays public
+Community fish library: add a species with sources, rate data credibility with stars, write notes and corrections
+CZ and EN posts don’t mix – the filter is in Settings
+Play mode: just the live aquarium background, with tips
+The app now goes by Aquarko in English (still Akvárko in Czech)
+Family mode: share a tank with your household – when someone feeds, the others' reminder disappears

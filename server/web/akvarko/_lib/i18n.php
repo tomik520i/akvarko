@@ -142,10 +142,12 @@ function akv_group_name(string $cz): string
     return akv_lang() === 'en' ? ($en[$cz] ?? $cz) : $cz;
 }
 
-/** Jméno druhu v aktuálním jazyce. */
+/** Jméno druhu v aktuálním jazyce (komunitní druhy nemusí mít anglický název). */
 function akv_species_name(array $s): string
 {
-    return akv_lang() === 'en' ? (string)($s['en'] ?? $s['cz']) : (string)$s['cz'];
+    $cz = (string)($s['cz'] ?? $s['id'] ?? '');
+    $en = trim((string)($s['en'] ?? ''));
+    return akv_lang() === 'en' && $en !== '' ? $en : $cz;
 }
 
 /** Odkaz na stejnou stránku v jiném jazyce. */

@@ -30,6 +30,40 @@
   const pre = new URLSearchParams(location.search).get('q');
   if (pre) { q.value = pre; filter(); }
 
+  // ---- hvězdičky
+  function stars(rating) {
+    const w = document.createElement('span'); w.className = 'stars'; w.setAttribute('aria-hidden', 'true');
+    const n = rating == null ? 0 : Math.round(rating);
+    for (let i = 1; i <= 5; i++) { const sp = document.createElement('span'); sp.className = i <= n ? 'on' : 'off'; sp.append(icon('star')); w.append(sp); }
+    return w;
+  }
+
+  // ---- poznámky chovatelů (jen čtení z veřejného API, psaní jde přes formulář)
+  let noteLangs = data.lang === 'en' ? 'en' : 'cs';
+  let noteTok = 0, curId = null;
+  const seg = sheet0().querySelectorAll('[data-langs]');
+  function sheet0() { return document.getElementById('sheet'); }
+  function markSeg() { seg.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.langs === noteLangs))); }
+  seg.forEach(b => b.addEventListener('click', () => { noteLangs = b.dataset.langs; markSeg(); if (curId) loadNotes(curId); }));
+  async function loadNotes(id) {
+    curId = id; markSeg();
+    const my = ++noteTok, box = $('notes-list'), emp = $('notes-empty');
+    box.replaceChildren(); emp.hidden = true;
+    try {
+      const r = await fetch(`/akvarko/api/v1/species/${encodeURIComponent(id)}/social?langs=${noteLangs}`, { headers: { Accept: 'application/json' } });
+      const j = await r.json();
+      if (my !== noteTok || !j.ok) return;
+      for (const n of j.notes) {
+        const d = document.createElement('div'); d.className = 'note';
+        const h = document.createElement('small');
+        h.textContent = `${n.author || '–'} · ${new Date(n.created_at).toLocaleDateString(en ? 'en-GB' : 'cs-CZ')}${noteLangs.includes(',') ? ' · ' + n.lang.toUpperCase() : ''}`;
+        const p = document.createElement('p'); p.textContent = n.body;
+        d.append(h, p); box.append(d);
+      }
+      emp.hidden = j.notes.length > 0;
+    } catch (e) { /* bez sítě se poznámky prostě nezobrazí */ }
+  }
+
   // ---- detail
   const sheet = document.getElementById('sheet');
   const $ = id => document.getElementById(id);
@@ -38,12 +72,25 @@
   const icon = n => { const i = document.createElement('i'); i.className = 'fa-solid fa-' + n; i.setAttribute('aria-hidden', 'true'); return i; };
   function open(id) {
     const s = byId[id]; if (!s) return;
-    $('sheet-img').src = `/akvarko/media/species/${s.id}.webp`;
+    const comm = !!s.community;
+    $('sheet-img').style.display = comm ? 'none' : 'block';
+    $('sheet-ph').style.display = comm ? 'flex' : 'none';
+    if (comm) $('sheet-img').removeAttribute('src'); else $('sheet-img').src = `/akvarko/media/species/${s.id}.webp`;
     $('sheet-img').alt = name(s);
     $('sheet-title').textContent = name(s);
     $('sheet-latin').textContent = s.latin;
     const aka = [...(en ? [s.cz] : []), ...(s.aka || [])];
     $('sheet-aka').textContent = aka.length ? T('Také: ', 'Also: ') + aka.join(', ') : '';
+    const badge = $('sheet-badge');
+    if (comm) {
+      const b = document.createElement('span'); b.className = 'badge-c';
+      b.append(icon('users'), ' ', s.status === 'approved' ? T('Komunitní · schváleno', 'Community · approved') : T('Komunitní', 'Community'));
+      const r = document.createElement('span'); r.className = 'rating-line';
+      r.append(stars(s.rating), ' ', s.ratings > 0 ? `${num(s.rating)} (${s.ratings})` : T('zatím bez hodnocení', 'not rated yet'));
+      if (s.author) { const a = document.createElement('small'); a.className = 'muted'; a.textContent = ` · ${T('přidal(a)', 'added by')} ${s.author}`; r.append(a); }
+      badge.replaceChildren(b, r);
+    }
+    badge.hidden = !comm;
     const kv = [
       [T('Teplota', 'Temperature'), `${num(s.tMin)}–${num(s.tMax)} °C`], ['pH', `${num(s.phMin)}–${num(s.phMax)}`],
       [T('Velikost', 'Size'), `${T('až', 'up to')} ${num(s.size)} cm`], [T('Akvárium', 'Tank'), `${T('od', 'from')} ${s.vol} l`],
@@ -69,6 +116,8 @@
     const note = en ? s.noteEn || s.note : s.note;
     $('sheet-diet').textContent = diet ? T('Potrava: ', 'Diet: ') + diet : '';
     $('sheet-note').textContent = note || '';
+    $('sheet-src').hidden = !(comm && s.sources);
+    $('sheet-sources').textContent = comm ? s.sources || '' : '';
     $('sheet-map').href = '/akvarko/mapa#' + encodeURIComponent(s.id);
     const c = credits[s.id], cr = $('sheet-credit');
     cr.replaceChildren();
@@ -79,7 +128,9 @@
       l.textContent = c.license;
       cr.append(`${T('Foto', 'Photo')}: ${c.author} · `, l, ' · ', a);
     }
-    sheet.showModal();
+    const ns = $('note-species'); if (ns) ns.value = s.id;
+    loadNotes(s.id);
+    if (!sheet.open) sheet.showModal();
     sheet.scrollTop = 0;
     history.replaceState(null, '', '#' + s.id);
   }
