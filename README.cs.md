@@ -22,7 +22,7 @@
 
 - **Zrcadlo akvária** – akvária, objem, teplota a ryby, krevetky i šneci s počty kusů.
 - **Živé akvárium** – v detailu plavou tvoje ryby ve své vrstvě vody (hladina / střed / dno), tlačítkem Nakrmeno jim nasypeš krmení.
-- **Připomínky krmení** – heads-up notifikace s tlačítky **Nakrmeno** a **Odložit**; když ji odmávneš, připomene se znovu. Vlastní časy, dny v týdnu, tichý režim. Návrh časů podle osádky – u každé ryby přepneš **Dospělí / Mláďata** (mláďata se krmí častěji, dospělý axolotl jen 2–3× týdně).
+- **Připomínky krmení** – heads-up notifikace s tlačítky **Nakrmeno** a **Odložit**; když ji odmávneš, připomene se znovu. Vlastní časy, dny v týdnu, tichý režim. Krmení i **každých N dní** (třeba každé 3 dny – počítá se od posledního nakrmení). Appka sama nabídne doporučené krmení podle osádky – u každé ryby přepneš **Dospělí / Mláďata** (mláďata se krmí častěji, dospělý axolotl každé 3 dny).
 - **Rodinný režim** – sdílej akvárium s domácností pozvánkou s jednorázovým kódem (platí 7 dní, až 10 lidí); všichni vidí stejné ryby a časy krmení, a když kdokoli nakrmí, ostatním zmizí připomínka a dostanou oznámení. Vyžaduje ověřený e-mail.
 - **Kompatibilita** – teplota, pH, dravci a kořist, okusovači ploutví, hejna, objem a zatížení akvária. Upozorní ještě před přidáním ryby.
 - **Zkušební akvárko** – poskládej si akvárko nanečisto: verdikt se mění hned, *Nejlepší shody* nabídnou druhy, které se hodí, a jedním klepnutím z něj uděláš skutečné akvárium. Je i na webu na `/akvarko/playground`.

@@ -34,6 +34,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.File
 import java.time.Instant
@@ -135,7 +136,7 @@ object TankShare {
                 stock.forEach { add(buildJsonObject { put("speciesId", it.speciesId); put("count", it.count); put("stage", it.stage) }) }
             })
             put("feed", buildJsonArray {
-                feed.forEach { add(buildJsonObject { put("minuteOfDay", it.minuteOfDay); put("daysMask", it.daysMask); put("enabled", it.enabled) }) }
+                feed.forEach { add(buildJsonObject { put("minuteOfDay", it.minuteOfDay); put("daysMask", it.daysMask); put("enabled", it.enabled); put("everyDays", it.everyDays); put("anchorDay", it.anchorDay) }) }
             })
         }
     }
@@ -192,6 +193,8 @@ object TankShare {
                     minuteOfDay = m,
                     daysMask = o.int("daysMask") ?: FeedTime.ALL_DAYS,
                     enabled = (o["enabled"] as? JsonPrimitive)?.contentOrNull != "false",
+                    everyDays = (o.int("everyDays") ?: 0).let { if (it in 2..14) it else 0 },
+                    anchorDay = (o["anchorDay"] as? JsonPrimitive)?.longOrNull ?: 0L,
                 )
             }
             dao.feedTimes(aquariumId).forEach { FeedScheduler.cancel(context, it) }

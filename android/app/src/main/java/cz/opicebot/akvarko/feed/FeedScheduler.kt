@@ -34,8 +34,21 @@ object FeedScheduler {
 
     /** Další čas spuštění podle dnů v týdnu (bit 0 = pondělí). */
     fun nextTrigger(ft: FeedTime, now: ZonedDateTime = ZonedDateTime.now()): ZonedDateTime? {
-        if (!ft.enabled || ft.daysMask and FeedTime.ALL_DAYS == 0) return null
+        if (!ft.enabled) return null
         val time = LocalTime.of(ft.minuteOfDay / 60, ft.minuteOfDay % 60)
+        if (ft.everyDays >= 2) {
+            // režim „každých N dní“: daysMask se ignoruje; anchorDay = nejbližší den krmení, dřív se nepřipomíná
+            val n = ft.everyDays.toLong()
+            val start = maxOf(now.toLocalDate().toEpochDay(), ft.anchorDay)
+            for (d in 0..ft.everyDays + 1) {
+                val day = start + d
+                if (Math.floorMod(day - ft.anchorDay, n) != 0L) continue
+                val candidate = ZonedDateTime.of(LocalDate.ofEpochDay(day), time, now.zone)
+                if (candidate.isAfter(now)) return candidate
+            }
+            return null
+        }
+        if (ft.daysMask and FeedTime.ALL_DAYS == 0) return null
         for (d in 0..7) {
             val date: LocalDate = now.toLocalDate().plusDays(d.toLong())
             val bit = date.dayOfWeek.value - 1
@@ -132,6 +145,17 @@ object FeedScheduler {
         AppGraph.dao.insertLog(FeedLog(aquariumId = aquariumId, action = "FED"))
         cancelReminder(context, aquariumId)
         Notifications.cancelFeed(context, aquariumId)
+        // intervalové časy: krmil jsem dnes → další krmení až za N dní (ne ještě dnes večer)
+        val shifted = AppGraph.dao.feedTimes(aquariumId).filter { it.everyDays >= 2 }
+        if (shifted.isNotEmpty()) {
+            val today = LocalDate.now().toEpochDay()
+            for (ft in shifted) {
+                val upd = ft.copy(anchorDay = today + ft.everyDays)
+                AppGraph.dao.updateFeedTime(upd)
+                schedule(context, upd)
+            }
+            cz.opicebot.akvarko.data.TankShare.localChanged(context, aquariumId)
+        }
         cz.opicebot.akvarko.data.TankShare.reportFeed(aquariumId, "fed")
     }
 }

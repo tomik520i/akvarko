@@ -155,6 +155,12 @@ class SettingsStore(private val context: Context) {
         )
     }
 
+    // odmítnuté doporučení krmení (klíč plánu) per akvárium
+    private fun dismissedPlanKey(aquariumId: Long) = stringPreferencesKey("feed_plan_dismissed_$aquariumId")
+    fun dismissedFeedPlan(aquariumId: Long): Flow<String?> = context.dataStore.data.map { it[dismissedPlanKey(aquariumId)] }
+    suspend fun setDismissedFeedPlan(aquariumId: Long, planKey: String) =
+        context.dataStore.edit { it[dismissedPlanKey(aquariumId)] = planKey }
+
     suspend fun setSnooze(min: Int) = context.dataStore.edit { it[K.snooze] = min }
     suspend fun setDismissRepeat(min: Int) = context.dataStore.edit { it[K.dismissRepeat] = min }
     suspend fun setMaxRepeats(n: Int) = context.dataStore.edit { it[K.maxRepeats] = n }

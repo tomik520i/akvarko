@@ -1,4 +1,4 @@
-Feeding for juveniles and adults: every one of the 67 species separately – how often per day or week and what to feed
-Switch Adults / Juveniles for each fish in a tank and the reminder suggestion adapts
-The reminder suggestion now also covers feeding just a few times a week (e.g. an adult axolotl 2–3× a week)
-Corrected diet descriptions (shrimp, snails, discus, tangs…)
+Feeding every N days: a reminder e.g. every 3 days that moves through the week and counts from the last feeding
+The app now offers the recommended feeding for your stock by itself – one tap to set it (axolotl: every 3 days)
+A tank created from the playground gets the recommended feeding right away
+Switch each feeding time between Weekdays / Every N days

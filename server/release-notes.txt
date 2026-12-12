@@ -1,4 +1,4 @@
-Krmení mláďat a dospělců: u všech 67 druhů zvlášť – kolikrát denně či týdně a čím krmit
-U každé ryby v akváriu přepneš Dospělí / Mláďata a návrh připomínek se přizpůsobí
-Návrh připomínek počítá i s krmením jen několikrát týdně (třeba dospělý axolotl 2–3× týdně)
-Opravené popisy potravy (krevety, šneci, terčovec, bodlok…)
+Krmení každých N dní: připomínka třeba každé 3 dny, posouvá se přes celý týden a počítá od posledního nakrmení
+Appka sama nabídne doporučené krmení podle osádky – jedním klepnutím Nastavit (axolotl: každé 3 dny)
+Akvárko vytvořené ze zkušebního akvárka dostane doporučené krmení rovnou
+U každého času krmení přepneš Dny v týdnu / Každých N dní

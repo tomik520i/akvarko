@@ -24,7 +24,7 @@
 
 - **Aquarium mirror** – tanks, volume, temperature and fish, shrimp and snails with counts.
 - **Live aquarium** – your fish swim in their own water layer (top / middle / bottom); the *Fed* button drops food in.
-- **Feeding reminders** – heads-up notifications with **Fed** and **Snooze**; dismiss it and it comes back later. Custom times, weekdays, quiet hours. Suggested times based on your stock – switch **Adults / Juveniles** for each fish (juveniles eat more often, an adult axolotl only 2–3× a week).
+- **Feeding reminders** – heads-up notifications with **Fed** and **Snooze**; dismiss it and it comes back later. Custom times, weekdays, quiet hours. Feeding **every N days** too (e.g. every 3 days – counted from the last feeding). The app offers the recommended feeding for your stock by itself – switch **Adults / Juveniles** for each fish (juveniles eat more often, an adult axolotl every 3 days).
 - **Family mode** – share an aquarium with your household via a one-time invite code (valid 7 days, up to 10 people); everyone sees the same fish and feeding times, and when anyone feeds them, the others’ reminder disappears and they get a notification. Needs a verified e-mail.
 - **Compatibility** – temperature, pH, predators and prey, fin nippers, schools, tank size and load. Warns you before you add a fish.
 - **Playground** – assemble a test tank without saving anything: the verdict updates live, *Best matches* suggests species that fit, and one tap turns it into a real aquarium. Also on the web at `/akvarko/playground`.

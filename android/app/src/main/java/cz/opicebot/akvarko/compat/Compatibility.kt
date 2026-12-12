@@ -20,15 +20,14 @@ data class StockItem(val species: Species, val count: Int, val juvenile: Boolean
 /** Připomínky se nastaví podle spodní hranice; [hiPerWeek] je horní hranice doporučení (jen pro text). */
 data class FeedPlan(val perDay: Int = 0, val perWeek: Int = 0, val hiPerWeek: Int = 0) {
     val daily get() = perDay > 0
-    val weekDays: List<Int>
-        get() = when (perWeek) {
-            1 -> listOf(5)
-            2 -> listOf(0, 3)
-            3 -> listOf(0, 2, 4)
-            4 -> listOf(0, 1, 3, 5)
-            5 -> listOf(0, 1, 2, 3, 4)
-            else -> listOf(0, 1, 2, 3, 4, 5)
-        }
+
+    /** Týdenní plán převedený na interval: každých N dní (2–7); u denního plánu 0. */
+    val everyDays: Int
+        get() = if (daily) 0 else Math.round(7 / ((perWeek + minOf(hiPerWeek, 7)) / 2.0)).toInt().coerceIn(2, 7)
+
+    /** Klíč plánu pro porovnání s aktuálním nastavením: „d<N>“ (denně) nebo „i<N>“ (interval). */
+    val key: String get() = if (daily) "d$perDay" else "i$everyDays"
+
     val text: String
         get() {
             if (daily) {
@@ -36,18 +35,18 @@ data class FeedPlan(val perDay: Int = 0, val perWeek: Int = 0, val hiPerWeek: In
                 val n = if (hi > perDay) "$perDay–$hi" else "$perDay"
                 return tr("${n}× denně", "${n}× a day")
             }
-            val names = weekDays.joinToString(", ") { tr(DAYS_CZ[it], DAYS_EN[it]) }
             val range = when {
                 hiPerWeek >= 7 -> tr("${perWeek}× týdně až denně", "${perWeek}× a week to daily")
                 hiPerWeek > perWeek -> tr("${perWeek}–${hiPerWeek}× týdně", "${perWeek}–${hiPerWeek}× a week")
                 else -> tr("${perWeek}× týdně", "${perWeek}× a week")
             }
-            return "$range ($names)"
+            return "${everyText(everyDays)} ($range)"
         }
 
     companion object {
-        private val DAYS_CZ = listOf("po", "út", "st", "čt", "pá", "so", "ne")
-        private val DAYS_EN = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        /** „každé 3 dny“ / „každých 5 dní“ / „every 3 days“. */
+        fun everyText(n: Int): String =
+            tr(if (n in 2..4) "každé $n dny" else "každých $n dní", "every $n days")
     }
 }
 

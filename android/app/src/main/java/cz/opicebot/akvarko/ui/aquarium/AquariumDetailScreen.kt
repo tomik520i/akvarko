@@ -14,6 +14,10 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Scale
 import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
+import cz.opicebot.akvarko.compat.FeedPlan
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -159,7 +163,7 @@ fun AquariumDetailScreen(aquariumId: Long, onBack: () -> Unit, onAddFish: () -> 
             Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         when (tab) {
-            0 -> StockTab(a, stock, onAddFish, onOpenSpecies, { e, j -> scope.launch { AquariumActions.setStage(e, j) } }) { e, c -> scope.launch { AquariumActions.setCount(e, c) } }
+            0 -> StockTab(a, stock, feedTimes, onAddFish, onOpenSpecies, { e, j -> scope.launch { AquariumActions.setStage(e, j) } }) { e, c -> scope.launch { AquariumActions.setCount(e, c) } }
             1 -> FeedTab(a, feedTimes, log, items)
             2 -> CompatTab(a, report, items, onOpenSpecies)
         }
@@ -228,9 +232,11 @@ private fun HeaderCard(a: Aquarium, report: Report, items: List<StockItem>, last
 // ------------------------------------------------------------------ Osádka
 
 @Composable
-private fun StockTab(a: Aquarium, stock: List<StockEntry>, onAddFish: () -> Unit, onOpenSpecies: (String) -> Unit, onStage: (StockEntry, Boolean) -> Unit, onCount: (StockEntry, Int) -> Unit) {
+private fun StockTab(a: Aquarium, stock: List<StockEntry>, feedTimes: List<FeedTime>, onAddFish: () -> Unit, onOpenSpecies: (String) -> Unit, onStage: (StockEntry, Boolean) -> Unit, onCount: (StockEntry, Int) -> Unit) {
     var removing by remember { mutableStateOf<StockEntry?>(null) }
+    val stockItems = remember(stock) { AquariumActions.stockItems(stock) }
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "offer") { FeedOfferCard(a, feedTimes, stockItems) }
         if (stock.isEmpty()) {
             item {
                 Text(
@@ -287,6 +293,52 @@ private fun StockTab(a: Aquarium, stock: List<StockEntry>, onAddFish: () -> Unit
 
 // ------------------------------------------------------------------ Krmení
 
+private fun stepInterval(scope: kotlinx.coroutines.CoroutineScope, context: android.content.Context, ft: FeedTime, n: Int) {
+    val v = n.coerceIn(2, 14)
+    scope.launch { AquariumActions.updateFeedTime(context, ft.copy(everyDays = v, daysMask = FeedTime.approxMask(v))) }
+}
+
+/** Automatická nabídka doporučeného krmení; skrytá, když nastavení odpovídá plánu nebo ho uživatel odmítl. */
+@Composable
+private fun FeedOfferCard(a: Aquarium, feedTimes: List<FeedTime>, items: List<StockItem>) {
+    if (items.isEmpty()) return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val plan = remember(items) { Compatibility.suggestedFeeding(items) }
+    // "?" = ještě se načítá – karta neproblikne těm, kdo ji odmítli
+    val dismissed by AppGraph.settings.dismissedFeedPlan(a.id).collectAsStateWithLifecycle(initialValue = "?")
+    val current = AquariumActions.scheduleKey(feedTimes)
+    if (dismissed == "?" || plan.key == current || plan.key == dismissed) return
+    GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
+        Column(Modifier.padding(14.dp)) {
+            IconLine(Icons.Rounded.Schedule, tr("Doporučené krmení", "Recommended feeding"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                tr("Podle osádky doporučuji krmit ${plan.text}. Teď máš: ${AquariumActions.scheduleText(feedTimes)}.",
+                    "For this stock I recommend feeding ${plan.text}. Right now: ${AquariumActions.scheduleText(feedTimes)}."),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassButton(
+                    onClick = {
+                        scope.launch {
+                            AquariumActions.applySuggestion(context, a.id, plan)
+                            val times = AquariumActions.suggestedTimes(plan).joinToString(", ") { minuteLabel(it.first) }
+                            val what = if (plan.daily) plan.text else FeedPlan.everyText(plan.everyDays)
+                            android.widget.Toast.makeText(context, tr("Krmení nastaveno: $what v $times", "Feeding set: $what at $times"), android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.weight(1f), tint = MaterialTheme.colorScheme.primary,
+                ) { Text(tr("Nastavit", "Set it"), fontWeight = FontWeight.SemiBold) }
+                GlassButton(
+                    onClick = { scope.launch { AppGraph.settings.setDismissedFeedPlan(a.id, plan.key) } },
+                    modifier = Modifier.weight(1f),
+                ) { Text(tr("Nechat, jak je", "Keep as is"), maxLines = 1) }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, items: List<StockItem>) {
@@ -299,6 +351,7 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
     val exactOk = FeedScheduler.canExact(context)
 
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "offer") { FeedOfferCard(a, feedTimes, items) }
         if (!exactOk && Build.VERSION.SDK_INT >= 31) {
             item {
                 GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light, tint = WarnColor.copy(alpha = 0.12f)) {
@@ -327,13 +380,50 @@ private fun FeedTab(a: Aquarium, feedTimes: List<FeedTime>, log: List<FeedLog>, 
                         Switch(ft.enabled, { on -> scope.launch { AquariumActions.updateFeedTime(context, ft.copy(enabled = on)) } })
                         IconButton(onClick = { scope.launch { AquariumActions.deleteFeedTime(context, ft) } }) { Icon(Icons.Default.Delete, tr("Smazat čas", "Delete time")) }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        DAY_LABELS.forEachIndexed { i, d ->
-                            val on = ft.daysMask and (1 shl i) != 0
-                            FilterChip(on, {
-                                val mask = ft.daysMask xor (1 shl i)
-                                scope.launch { AquariumActions.updateFeedTime(context, ft.copy(daysMask = mask)) }
-                            }, label = { Text(d) })
+                    val interval = ft.everyDays >= 2
+                    GlassSegmented(
+                        listOf(tr("Dny v týdnu", "Weekdays"), tr("Každých N dní", "Every N days")), if (interval) 1 else 0,
+                        { sel ->
+                            if (sel == 1 && !interval) {
+                                val n = if (!plan.daily) plan.everyDays else 3
+                                scope.launch {
+                                    AquariumActions.updateFeedTime(
+                                        context,
+                                        ft.copy(everyDays = n, anchorDay = java.time.LocalDate.now().toEpochDay(), daysMask = FeedTime.approxMask(n)),
+                                    )
+                                }
+                            } else if (sel == 0 && interval) {
+                                scope.launch { AquariumActions.updateFeedTime(context, ft.copy(everyDays = 0, daysMask = FeedTime.ALL_DAYS)) }
+                            }
+                        },
+                        Modifier.padding(top = 8.dp, bottom = 4.dp),
+                    )
+                    if (interval) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            IconButton(
+                                onClick = { stepInterval(scope, context, ft, ft.everyDays - 1) },
+                                enabled = ft.everyDays > 2,
+                            ) { Icon(Icons.Default.Remove, tr("Méně dní", "Fewer days")) }
+                            Text(
+                                FeedPlan.everyText(ft.everyDays),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.widthIn(min = 120.dp),
+                                textAlign = TextAlign.Center,
+                            )
+                            IconButton(
+                                onClick = { stepInterval(scope, context, ft, ft.everyDays + 1) },
+                                enabled = ft.everyDays < 14,
+                            ) { Icon(Icons.Default.Add, tr("Více dní", "More days")) }
+                        }
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DAY_LABELS.forEachIndexed { i, d ->
+                                val on = ft.daysMask and (1 shl i) != 0
+                                FilterChip(on, {
+                                    val mask = ft.daysMask xor (1 shl i)
+                                    scope.launch { AquariumActions.updateFeedTime(context, ft.copy(daysMask = mask)) }
+                                }, label = { Text(d) })
+                            }
                         }
                     }
                 }

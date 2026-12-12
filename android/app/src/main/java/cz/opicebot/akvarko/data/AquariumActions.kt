@@ -9,6 +9,7 @@ import cz.opicebot.akvarko.data.db.FeedTime
 import cz.opicebot.akvarko.data.db.StockEntry
 import cz.opicebot.akvarko.feed.FeedScheduler
 import cz.opicebot.akvarko.feed.Notifications
+import cz.opicebot.akvarko.i18n.tr
 
 /** Operace nad akvárii, které zároveň hlídají naplánované alarmy. */
 object AquariumActions {
@@ -79,18 +80,49 @@ object AquariumActions {
             }
             mins.map { it * 60 to FeedTime.ALL_DAYS }
         } else {
-            listOf(18 * 60 to plan.weekDays.fold(0) { m, d -> m or (1 shl d) })
+            listOf(18 * 60 to FeedTime.approxMask(plan.everyDays))
         }
 
     /** Nahradí časy krmení návrhem podle osádky. */
     suspend fun applySuggestion(context: Context, aquariumId: Long, plan: FeedPlan) {
         dao.feedTimes(aquariumId).forEach { FeedScheduler.cancel(context, it) }
         dao.deleteFeedTimes(aquariumId)
+        val today = java.time.LocalDate.now().toEpochDay()
         suggestedTimes(plan).forEach { (minute, mask) ->
-            val id = dao.insertFeedTime(FeedTime(aquariumId = aquariumId, minuteOfDay = minute, daysMask = mask))
+            val ft = FeedTime(
+                aquariumId = aquariumId, minuteOfDay = minute, daysMask = mask,
+                everyDays = if (plan.daily) 0 else plan.everyDays,
+                anchorDay = if (plan.daily) 0 else today,
+            )
+            val id = dao.insertFeedTime(ft)
             dao.feedTime(id)?.let { FeedScheduler.schedule(context, it) }
         }
         TankShare.localChanged(context, aquariumId)
+    }
+
+    /** Klíč aktuálního nastavení krmení pro porovnání s [FeedPlan.key]: iN / d<počet> / custom / none. */
+    fun scheduleKey(feedTimes: List<FeedTime>): String {
+        val on = feedTimes.filter { it.enabled }
+        if (on.isEmpty()) return "none"
+        if (on.size == 1 && on[0].everyDays >= 2) return "i${on[0].everyDays}"
+        // denní režim: aspoň 5 dní v týdnu se počítá jako „denně“ (odškrtnutý den půstu nevadí)
+        if (on.all { it.everyDays < 2 && Integer.bitCount(it.daysMask and FeedTime.ALL_DAYS) >= 5 }) return "d${on.size}"
+        return "custom"
+    }
+
+    /** Aktuální nastavení krmení slovně („1× denně v 11:00“, „každé 3 dny v 18:00“). */
+    fun scheduleText(feedTimes: List<FeedTime>): String {
+        val on = feedTimes.filter { it.enabled }.sortedBy { it.minuteOfDay }
+        fun hm(m: Int) = "%d:%02d".format(m / 60, m % 60)
+        return when (val k = scheduleKey(feedTimes)) {
+            "none" -> tr("vypnuto", "off")
+            "custom" -> tr("vlastní nastavení", "custom schedule")
+            else -> {
+                val times = on.joinToString(", ") { hm(it.minuteOfDay) }
+                if (k.startsWith("i")) tr("${FeedPlan.everyText(on[0].everyDays)} v $times", "${FeedPlan.everyText(on[0].everyDays)} at $times")
+                else tr("${on.size}× denně v $times", "${on.size}× a day at $times")
+            }
+        }
     }
 
     /** Změní fázi života u položky osádky. */

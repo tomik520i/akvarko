@@ -372,6 +372,11 @@ fun PlaygroundScreen(onBack: () -> Unit, onCreated: (aquariumId: Long) -> Unit, 
                     scope.launch {
                         val id = AquariumActions.create(context, name.trim(), vol, type, temp)
                         stockNow.forEach { (sid, n) -> AquariumActions.addStock(id, sid, n) }
+                        // rovnou nastaví doporučené krmení podle vložené osádky
+                        val items = AquariumActions.stockItems(cz.opicebot.akvarko.AppGraph.dao.stock(id))
+                        if (items.isNotEmpty()) {
+                            AquariumActions.applySuggestion(context, id, cz.opicebot.akvarko.compat.Compatibility.suggestedFeeding(items))
+                        }
                         st.clear()
                         onCreated(id)
                     }

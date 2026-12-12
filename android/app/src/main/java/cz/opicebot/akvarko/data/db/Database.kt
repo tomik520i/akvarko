@@ -53,9 +53,19 @@ data class FeedTime(
     val minuteOfDay: Int,          // 11:00 = 660
     val daysMask: Int = ALL_DAYS,  // bit 0 = pondělí … bit 6 = neděle
     val enabled: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val everyDays: Int = 0,   // 0 = dny v týdnu, 2–14 = každých N dní
+    @ColumnInfo(defaultValue = "0") val anchorDay: Long = 0,  // LocalDate.toEpochDay() nejbližšího dne krmení v cyklu (dřív se nepřipomíná)
 ) {
     companion object {
         const val ALL_DAYS = 0b1111111
+
+        /** Přibližná maska dnů pro intervalový čas (kvůli starším verzím při sdílení). */
+        fun approxMask(everyDays: Int): Int = when {
+            everyDays == 2 -> 0b1010101 // po, st, pá, ne
+            everyDays == 3 -> 0b0001001 // po, čt
+            everyDays == 4 -> 0b0010001 // po, pá
+            else -> 0b0000001           // po
+        }
     }
 }
 
@@ -152,15 +162,22 @@ interface AquariumDao {
     suspend fun insertLog(l: FeedLog): Long
 }
 
-@Database(entities = [Aquarium::class, StockEntry::class, FeedTime::class, FeedLog::class], version = 2, exportSchema = false)
+@Database(entities = [Aquarium::class, StockEntry::class, FeedTime::class, FeedLog::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AquariumDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "akvarko.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE feed_times ADD COLUMN everyDays INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE feed_times ADD COLUMN anchorDay INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
