@@ -77,7 +77,7 @@ import cz.opicebot.akvarko.ui.species.SpeciesImage
 import kotlinx.coroutines.launch
 
 @Composable
-fun AquariumListScreen(onOpen: (Long) -> Unit) {
+fun AquariumListScreen(onOpen: (Long) -> Unit, onPlayground: () -> Unit = {}) {
     val dao = AppGraph.dao
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -120,6 +120,17 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                     Icon(Icons.Rounded.People, null, Modifier.size(18.dp))
                     Text(tr("Připojit se ke sdílenému akváriu", "Join a shared aquarium"))
                 }
+                Spacer(Modifier.height(16.dp))
+                GlassCard(Modifier.fillMaxWidth(), onClick = onPlayground, style = GlassStyle.Hero, shape = RoundedCornerShape(26.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr("Teprve plánuješ akvárium?", "Still planning an aquarium?"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(tr("Vyzkoušej si nanečisto, které ryby se snesou.", "Try out which fish get along – no commitment."), style = MaterialTheme.typography.bodyMedium)
+                        GlassButton(onClick = onPlayground, tint = MaterialTheme.colorScheme.primary) {
+                            Icon(Icons.Rounded.SetMeal, null, Modifier.size(18.dp))
+                            Text(tr("Zkušební akvárko", "Playground"), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(28.dp))
                 newVersion?.let { UpdateBanner(it); Spacer(Modifier.height(14.dp)) }
                 PlayHint()
@@ -157,6 +168,12 @@ fun AquariumListScreen(onOpen: (Long) -> Unit) {
                             }
                         },
                     )
+                }
+                item(key = "playground") {
+                    GlassButton(onClick = onPlayground, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.SetMeal, null, Modifier.size(18.dp))
+                        Text(tr("Zkušební akvárko", "Playground"))
+                    }
                 }
                 item(key = "join") {
                     GlassButton(onClick = { showJoin = true }, modifier = Modifier.fillMaxWidth()) {

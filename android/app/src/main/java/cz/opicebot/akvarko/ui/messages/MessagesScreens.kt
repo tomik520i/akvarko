@@ -32,6 +32,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Refresh
@@ -57,6 +59,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import cz.opicebot.akvarko.data.friendly
 import cz.opicebot.akvarko.ui.glass.GlassButton
+import cz.opicebot.akvarko.ui.community.LocalOpenMap
 import cz.opicebot.akvarko.ui.glass.GlassCard
 import cz.opicebot.akvarko.ui.glass.GlassIconButton
 import cz.opicebot.akvarko.ui.glass.GlassPage
@@ -148,6 +151,20 @@ fun MessagesScreen(
             }
         } else null,
     ) {
+        val openMap = LocalOpenMap.current
+        GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), onClick = { openMap(null) }, style = GlassStyle.Light) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Hub, null, tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(tr("Komunitní mapa", "Community map"), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Text(
+                        tr("Kdo se s kým snáší – pravidla i zkušenosti lidí", "Who gets along with whom – rules and people’s experience"),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         GlassSegmented(sections, current, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         when (current) {
             0 -> IdeasPane(refreshKey, onOpenIdea)

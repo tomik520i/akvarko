@@ -61,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.opicebot.akvarko.AppGraph
-import cz.opicebot.akvarko.BuildConfig
 import cz.opicebot.akvarko.compat.StockItem
 import cz.opicebot.akvarko.data.CommunitySimilar
 import cz.opicebot.akvarko.data.CommunitySpecies
@@ -75,7 +74,6 @@ import cz.opicebot.akvarko.ui.IconLine
 import cz.opicebot.akvarko.ui.OkColor
 import cz.opicebot.akvarko.ui.SectionTitle
 import cz.opicebot.akvarko.ui.WarnColor
-import cz.opicebot.akvarko.ui.aquarium.openLink
 import cz.opicebot.akvarko.ui.glass.GlassCard
 import cz.opicebot.akvarko.ui.glass.GlassStyle
 import cz.opicebot.akvarko.ui.species.SpeciesImage
@@ -114,6 +112,7 @@ private fun pairKey(a: String, b: String) = if (a < b) "$a|$b" else "$b|$a"
 @Composable
 fun SpeciesCommunitySection(species: Species, onOpenSpecies: (String) -> Unit) {
     val context = LocalContext.current
+    val openMap = LocalOpenMap.current
     val scope = rememberCoroutineScope()
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
     val canRate = settings?.verified == true
@@ -208,7 +207,7 @@ fun SpeciesCommunitySection(species: Species, onOpenSpecies: (String) -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { openLink(context, BuildConfig.WEB_BASE + "mapa#" + species.id) }) {
+                        TextButton(onClick = { openMap(species.id) }) {
                             Icon(Icons.Rounded.Hub, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(tr("Mapa", "Map"))
@@ -228,6 +227,7 @@ fun TankCommunitySection(items: List<StockItem>, onOpenSpecies: (String) -> Unit
     val ids = remember(items) { items.map { it.species.id }.distinct().sorted() }
     if (ids.isEmpty()) return
     val context = LocalContext.current
+    val openMap = LocalOpenMap.current
     val scope = rememberCoroutineScope()
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
     val canRate = settings?.verified == true
@@ -318,7 +318,7 @@ fun TankCommunitySection(items: List<StockItem>, onOpenSpecies: (String) -> Unit
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { openLink(context, BuildConfig.WEB_BASE + "mapa#" + ids.first()) }) {
+                        TextButton(onClick = { openMap(ids.first()) }) {
                             Icon(Icons.Rounded.Hub, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(tr("Komunitní mapa", "Community map"))

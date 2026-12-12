@@ -1,7 +1,4 @@
-Optional e-mail and password for your account – with password reset and sign-in on another phone or on the web
-Community (map, ratings, ideas, fish library) only for verified accounts, reading stays public
-Community fish library: add a species with sources, rate data credibility with stars, write notes and corrections
-CZ and EN posts don’t mix – the filter is in Settings
-Play mode: just the live aquarium background, with tips
-The app now goes by Aquarko in English (still Akvárko in Czech)
-Family mode: share a tank with your household – when someone feeds, the others' reminder disappears
+Playground: assemble a test tank, see right away whether the fish get along – and create it for real with one tap
+Best matches: the playground suggests species that fit your crew
+Community compatibility map right in the app – works offline too
+The playground is on the web too: opicebot.cz/akvarko/playground

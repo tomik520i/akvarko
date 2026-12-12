@@ -26,6 +26,10 @@ data class Report(
     val idealTemp: Double? get() = tempRange?.let { ((it.start + it.endInclusive) / 2 * 2).roundToInt() / 2.0 }
 }
 
+/** Výsledek pro dvojici druhů: 0 hodí se, 1 opatrně, 2 nehodí se (stejná pravidla jako komunitní mapa na webu). */
+data class PairVerdict(val level: Int, val reasons: List<String>)
+
+
 /**
  * Pravidla kompatibility – bez AI, čistá logika nad parametry druhů.
  * Všechno je orientační: skutečné chování ryb se může lišit.
@@ -196,6 +200,40 @@ object Compatibility {
         val sorted = issues.distinctBy { it.title }.sortedByDescending { it.level.ordinal }
         val level = sorted.maxOfOrNull { it.level } ?: Level.OK
         return Report(level, sorted, tempRange, phRange, load)
+    }
+
+    /** Rychlé posouzení dvojice druhů (komunitní mapa). Odpovídá `pair()` v `mapa.js`. */
+    fun pair(a: Species, b: Species): PairVerdict {
+        val out = mutableListOf<Pair<Int, String>>()
+        val lo = maxOf(a.tMin, b.tMin)
+        val hi = minOf(a.tMax, b.tMax)
+        if (lo > hi) {
+            out += 2 to tr("Nesedí teplota (${fmt(a.tMin)}–${fmt(a.tMax)} vs. ${fmt(b.tMin)}–${fmt(b.tMax)} °C)", "Temperature mismatch (${fmt(a.tMin)}–${fmt(a.tMax)} vs. ${fmt(b.tMin)}–${fmt(b.tMax)} °C)")
+        } else if (hi - lo < 1) {
+            out += 1 to tr("Úzké společné teploty: ${fmt(lo)}–${fmt(hi)} °C", "Narrow shared temperature: ${fmt(lo)}–${fmt(hi)} °C")
+        }
+        val pLo = maxOf(a.phMin, b.phMin)
+        val pHi = minOf(a.phMax, b.phMax)
+        if (pLo > pHi) out += (if (pLo - pHi > 0.5) 2 else 1) to tr("Nesedí pH", "pH mismatch")
+        for ((p, prey) in listOf(a to b, b to a)) {
+            if (p.pred > 0 && !prey.isSnail && prey.size < p.size * p.pred) {
+                out += 2 to tr("${p.name} může sežrat: ${prey.name}", "${p.name} may eat: ${prey.name}")
+            }
+        }
+        for ((f, sh) in listOf(a to b, b to a)) {
+            if (sh.isShrimp && f.isFish && f.shrimp > 0 && f.pred == 0.0) {
+                out += if (f.shrimp >= 2) 2 to tr("${f.name} loví krevetky", "${f.name} hunts shrimp")
+                else 1 to tr("${f.name} loví mladé krevetky", "${f.name} hunts baby shrimp")
+            }
+            if (sh.isSnail && f.snails) out += 1 to tr("${f.name} požírá šneky", "${f.name} eats snails")
+            if (f.isAmphibian && sh.isFish) out += 2 to tr("Axolotl patří do akvária bez ryb", "Axolotls belong in a tank without fish")
+            if (f.nip && sh.longFins) out += 1 to tr("${f.name} okusuje ploutve", "${f.name} nips fins")
+            if (f.temper == "A" && sh.isFish && sh.temper == "P" && sh.size <= f.size && !(sh.size < f.size * f.pred)) {
+                out += 1 to tr("${f.name} může šikanovat: ${sh.name}", "${f.name} may bully: ${sh.name}")
+            }
+        }
+        val reasons = out.distinctBy { it.second }.sortedByDescending { it.first }
+        return PairVerdict(reasons.maxOfOrNull { it.first } ?: 0, reasons.map { it.second })
     }
 
     /** Druhy, které jde přidat bez nového problému. */

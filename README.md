@@ -27,8 +27,9 @@
 - **Feeding reminders** – heads-up notifications with **Fed** and **Snooze**; dismiss it and it comes back later. Custom times, weekdays, quiet hours.
 - **Family mode** – share an aquarium with your household via a one-time invite code (valid 7 days, up to 10 people); everyone sees the same fish and feeding times, and when anyone feeds them, the others’ reminder disappears and they get a notification. Needs a verified e-mail.
 - **Compatibility** – temperature, pH, predators and prey, fin nippers, schools, tank size and load. Warns you before you add a fish.
+- **Playground** – assemble a test tank without saving anything: the verdict updates live, *Best matches* suggests species that fit, and one tap turns it into a real aquarium. Also on the web at `/akvarko/playground`.
 - **57 species with photos** – parameters, care, what to watch out for. Photos from Wikimedia Commons under free licences.
-- **Community map** – anonymous totals from other keepers: how many people keep a similar mix, what they add, which species are calm or aggressive and which pairs worked well or badly. Opt-in, no names, counts below 3 people are never shown.
+- **Community map** (in the app and on the web, works offline from the rules) – anonymous totals from other keepers: how many people keep a similar mix, what they add, which species are calm or aggressive and which pairs worked well or badly. Opt-in, no names, counts below 3 people are never shown.
 - **Optional e-mail and password** – add an e-mail and password to your anonymous account (confirm by e-mail, reset the password any time) to sign in on another phone or on the website; you can also register directly on the web.
 - **Community only for verified accounts** – map sharing, ratings, ideas and the fish library need a confirmed e-mail; reading stays public.
 - **Community fish library** – any verified user can add a species with all its parameters and sources; others rate how credible the data is (1–5 stars), keepers add notes, and correction proposals are approved by the admin.

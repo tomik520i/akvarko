@@ -25,8 +25,9 @@
 - **Připomínky krmení** – heads-up notifikace s tlačítky **Nakrmeno** a **Odložit**; když ji odmávneš, připomene se znovu. Vlastní časy, dny v týdnu, tichý režim.
 - **Rodinný režim** – sdílej akvárium s domácností pozvánkou s jednorázovým kódem (platí 7 dní, až 10 lidí); všichni vidí stejné ryby a časy krmení, a když kdokoli nakrmí, ostatním zmizí připomínka a dostanou oznámení. Vyžaduje ověřený e-mail.
 - **Kompatibilita** – teplota, pH, dravci a kořist, okusovači ploutví, hejna, objem a zatížení akvária. Upozorní ještě před přidáním ryby.
+- **Zkušební akvárko** – poskládej si akvárko nanečisto: verdikt se mění hned, *Nejlepší shody* nabídnou druhy, které se hodí, a jedním klepnutím z něj uděláš skutečné akvárium. Je i na webu na `/akvarko/playground`.
 - **Databáze 57 druhů s fotkami** – parametry, péče, na co si dát pozor. Fotky z Wikimedia Commons pod svobodnými licencemi.
-- **Komunitní mapa** – anonymní součty od ostatních chovatelů: kolik lidí má podobnou osádku, co k ní přidávají, které druhy jsou klidné nebo agresivní a které dvojice se osvědčily nebo ne. Dobrovolné, bez jmen, počty pod 3 lidi se nikdy neukazují.
+- **Komunitní mapa** (v appce i na webu, bez internetu aspoň podle pravidel) – anonymní součty od ostatních chovatelů: kolik lidí má podobnou osádku, co k ní přidávají, které druhy jsou klidné nebo agresivní a které dvojice se osvědčily nebo ne. Dobrovolné, bez jmen, počty pod 3 lidi se nikdy neukazují.
 - **Volitelný e-mail a heslo** – k anonymnímu účtu přidáš e-mail a heslo (potvrzení e-mailem, obnova hesla kdykoli) a přihlásíš se na jiném telefonu i na webu; na webu se dá i rovnou zaregistrovat.
 - **Komunita jen pro ověřené účty** – sdílení do mapy, hodnocení, nápady i knihovna ryb vyžadují potvrzený e-mail; čtení zůstává veřejné.
 - **Komunitní knihovna ryb** – kdokoli ověřený přidá druh se všemi parametry a zdroji, ostatní hodnotí věrohodnost údajů 1–5 hvězdičkami, chovatelé přidávají poznámky a návrhy oprav schvaluje admin.

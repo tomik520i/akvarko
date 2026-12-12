@@ -1,6 +1,8 @@
 package cz.opicebot.akvarko.ui
 
 import cz.opicebot.akvarko.ui.play.PlayModeScreen
+import cz.opicebot.akvarko.ui.playground.PlaygroundScreen
+import cz.opicebot.akvarko.ui.playground.PlaygroundState
 import cz.opicebot.akvarko.i18n.tr
 import android.Manifest
 import android.os.Build
@@ -87,6 +89,8 @@ import cz.opicebot.akvarko.ui.ideas.NewIdeaScreen
 import cz.opicebot.akvarko.ui.messages.AdminThreadScreen
 import cz.opicebot.akvarko.ui.messages.MessagesScreen
 import cz.opicebot.akvarko.ui.settings.SettingsScreen
+import cz.opicebot.akvarko.ui.community.CommunityMapScreen
+import cz.opicebot.akvarko.ui.community.LocalOpenMap
 import cz.opicebot.akvarko.ui.species.SpeciesAdminQueueScreen
 import cz.opicebot.akvarko.ui.species.SpeciesDetailScreen
 import cz.opicebot.akvarko.ui.species.SpeciesEditorScreen
@@ -147,9 +151,11 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
     }
     val night by androidx.compose.animation.core.animateFloatAsState(nightTarget, androidx.compose.animation.core.tween(4000), label = "night")
     val nightNow = androidx.compose.runtime.rememberUpdatedState(night)
-    LaunchedEffect(stock) {
+    // zkušební akvárko: dokud je otevřené, plavou v pozadí jeho ryby (po zavření se pozadí samo vrátí)
+    val pg = PlaygroundState.oceanStock()
+    LaunchedEffect(stock, pg) {
         val sp = AppGraph.species
-        val counts = stock.groupBy { it.speciesId }.mapNotNull { (id, list) ->
+        val counts = pg ?: stock.groupBy { it.speciesId }.mapNotNull { (id, list) ->
             val s = sp[id] ?: return@mapNotNull null
             if (s.kind != "fish" && s.kind != "amphibian") return@mapNotNull null
             OceanLife.SPECIES_INFO[id] = s.layer to s.size.toFloat()
@@ -262,10 +268,14 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
             OceanLifeLayer(life, enabled = liveOn, modifier = Modifier.fillMaxSize())
         }
 
-        CompositionLocalProvider(LocalBackdrop provides backdrop, LocalNavInset provides inset) {
+        CompositionLocalProvider(
+            LocalBackdrop provides backdrop,
+            LocalNavInset provides inset,
+            LocalOpenMap provides { sid: String? -> nav.navigate(if (sid == null) "map" else "map?sid=${android.net.Uri.encode(sid)}") },
+        ) {
             NavHost(nav, startDestination = "aquariums", modifier = Modifier.fillMaxSize()) {
                 composable("aquariums") {
-                    AquariumListScreen(onOpen = { nav.navigate("aquarium/$it") })
+                    AquariumListScreen(onOpen = { nav.navigate("aquarium/$it") }, onPlayground = { nav.navigate("playground") })
                 }
                 composable("aquarium/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
                     val id = e.arguments?.getLong("id") ?: 0
@@ -292,6 +302,7 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                         onBack = { nav.popBackStack() },
                         onOpenSpecies = { nav.navigate("species/$it") },
                         onEdit = { nav.navigate("fishlib/edit/$it") },
+                        onTryInPlayground = { nav.navigate("playground?sid=${android.net.Uri.encode(it)}") },
                     )
                 }
                 composable("fishlib/new") {
@@ -337,8 +348,28 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                 composable("admin/{uid}", arguments = listOf(navArgument("uid") { type = NavType.LongType })) { e ->
                     AdminThreadScreen(userId = e.arguments?.getLong("uid") ?: 0, onBack = { nav.popBackStack() })
                 }
+                composable(
+                    "map?sid={sid}",
+                    arguments = listOf(navArgument("sid") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                ) { e ->
+                    CommunityMapScreen(
+                        startSid = e.arguments?.getString("sid"),
+                        onBack = { nav.popBackStack() },
+                        onOpenSpecies = { nav.navigate("species/$it") },
+                    )
+                }
                 composable("settings") {
                     SettingsScreen(onPlay = { nav.navigate("play") })
+                }
+                composable(
+                    "playground?sid={sid}",
+                    arguments = listOf(navArgument("sid") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                ) { e ->
+                    PlaygroundScreen(
+                        onBack = { nav.popBackStack() },
+                        onCreated = { id -> nav.navigate("aquarium/$id") { popUpTo("playground?sid={sid}") { inclusive = true } } },
+                        initialSpeciesId = e.arguments?.getString("sid"),
+                    )
                 }
                 composable("play") {
                     PlayModeScreen(onExit = { nav.popBackStack() })

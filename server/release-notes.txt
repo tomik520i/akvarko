@@ -1,6 +1,4 @@
-Volitelný e-mail a heslo k účtu – s obnovou hesla a přihlášením na jiném telefonu i na webu
-Komunita (mapa, hodnocení, nápady, knihovna ryb) jen pro ověřené účty, čtení zůstává veřejné
-Komunitní knihovna ryb: přidej druh se zdroji, hodnoť věrohodnost hvězdičkami, piš poznámky a návrhy oprav
-Příspěvky česky a anglicky se nemíchají – filtr najdeš v Nastavení
-Hraní s pozadím: režim jen se živým akváriem a tipy
-Rodinný režim: sdílej akvárium s domácností – když někdo nakrmí, ostatním zmizí připomínka
+Zkušební akvárko: poskládej si akvárko nanečisto, hned uvidíš, jestli se ryby snesou – a založ ho jedním klepnutím
+Nejlepší shody: zkušební akvárko samo nabídne druhy, které se k osádce hodí
+Komunitní mapa soužití přímo v appce – funguje i bez internetu
+Zkušební akvárko najdeš i na webu: opicebot.cz/akvarko/playground

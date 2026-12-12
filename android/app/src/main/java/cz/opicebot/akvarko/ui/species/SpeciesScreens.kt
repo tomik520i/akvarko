@@ -8,6 +8,7 @@ import cz.opicebot.akvarko.ui.WarnColor
 import cz.opicebot.akvarko.ui.community.SpeciesCommunitySection
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.SetMeal
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Dangerous
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.rounded.Hub
+import cz.opicebot.akvarko.ui.community.LocalOpenMap
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -228,7 +231,7 @@ private fun VerifyHintOnOcean() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (String) -> Unit = {}, onEdit: (String) -> Unit = {}) {
+fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (String) -> Unit = {}, onEdit: (String) -> Unit = {}, onTryInPlayground: (String) -> Unit = {}) {
     val data by AppGraph.species.state.collectAsStateWithLifecycle()
     val s = data[speciesId]
     val context = LocalContext.current
@@ -293,6 +296,17 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
                         }
                     }
                 }
+            }
+
+            GlassButton(onClick = { onTryInPlayground(s.id) }, modifier = Modifier.padding(top = 12.dp)) {
+                Icon(Icons.Rounded.SetMeal, null, Modifier.size(18.dp))
+                Text(tr("Vyzkoušet v zkušebním akváriu", "Try in the playground"))
+            }
+            // mapa funguje i bez sítě (jen podle pravidel) – tlačítko proto nezávisí na komunitních datech
+            val openMap = LocalOpenMap.current
+            GlassButton(onClick = { openMap(s.id) }, modifier = Modifier.padding(top = 8.dp)) {
+                Icon(Icons.Rounded.Hub, null, Modifier.size(18.dp))
+                Text(tr("S kým se snese – mapa", "Who it gets along with – map"))
             }
 
             val flags = buildList {

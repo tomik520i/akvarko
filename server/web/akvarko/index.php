@@ -40,6 +40,7 @@ akv_page_start(t('Tvoje akvárium v telefonu', 'Your aquarium in your phone'), '
     <li><?= fa('hand-pointer') ?> <?= t('<b>Ťukni do vody</b> – rybky se leknou a uplavou.', '<b>Tap the water</b> – the fish get startled and swim away.') ?></li>
     <li><?= fa('hand') ?> <?= t('<b>Podrž prst nebo myš</b> – nasypeš krmení a rybky připlavou.', '<b>Hold your finger or mouse</b> – food sprinkles in and the fish come over.') ?></li>
     <li><?= fa('star') ?> <?= t('<b>Občas proplave zlatá rybka</b> – chytíš ji?', '<b>Now and then a golden fish swims by</b> – can you catch it?') ?></li>
+    <li><?= fa('gamepad') ?> <?= t('<b>Herní režim „jen pozadí“</b> – v appce schováš ovládání a jen si s rybkami hraješ.', '<b>“Background only” play mode</b> – in the app, hide the controls and just play with the fish.') ?></li>
   </ul>
   <div class="score" aria-live="polite">
     <div><b><?= fa('star') ?> <span data-golden>0</span></b><span><?= t('zlatých rybek', 'golden fish') ?></span></div>
@@ -61,30 +62,55 @@ akv_page_start(t('Tvoje akvárium v telefonu', 'Your aquarium in your phone'), '
       'Notifikace s tlačítky <b>Nakrmeno</b> a <b>Odložit</b>. Když ji odmávneš, připomene se znovu. Výchozí čas 11:00.',
       'Notifications with <b>Fed</b> and <b>Snooze</b> buttons. Swipe one away and it comes back later. Default time 11:00.'
   ) ?></p></div>
+  <div class="card lift"><span class="ico"><?= fa('house-chimney-user') ?></span><h3><?= t('Rodinný režim', 'Family mode') ?></h3><p><?= t(
+      'Sdílej akvárium s domácností jednorázovým pozvánkovým kódem. Když někdo nakrmí, zapíše se to všem, ostatním zmizí připomínka a přijde jim „Petr nakrmil Obývák“. Osádka i časy krmení se synchronizují. Pro ověřené účty.',
+      'Share an aquarium with your household via a one-time invite code. When anyone feeds, it is recorded for everyone, the others’ reminder disappears and they get “Petr fed Living room”. Stock and feeding times sync. For verified accounts.'
+  ) ?></p></div>
   <div class="card lift"><span class="ico"><?= fa('scale-balanced') ?></span><h3><?= t('Kompatibilita', 'Compatibility') ?></h3><p><?= t(
       'Hlídá teplotu, pH, dravce a kořist, okusovače ploutví, hejna i objem. Ještě než rybu přidáš.',
       'Checks temperature, pH, predators and prey, fin nippers, schooling and tank size – before you add a fish.'
   ) ?></p></div>
   <div class="card lift"><span class="ico"><?= fa('diagram-project') ?></span><h3><?= t('Komunitní mapa', 'Community map') ?></h3><p><?= t(
-      'Kolik lidí chová podobnou kombinaci a jak se jim ryby snáší – anonymně, bez jmen. <a href="/akvarko/mapa">Otevřít mapu →</a>',
-      'How many people keep a similar mix and how well their fish get along – anonymous, no names. <a href="/akvarko/mapa">Open the map →</a>'
+      'Mapa kompatibility druhů plus anonymní zkušenosti komunity – kolik lidí chová podobnou kombinaci a jak se jim ryby snáší. V appce i na webu. <a href="/akvarko/mapa">Otevřít mapu →</a>',
+      'A compatibility map of species plus anonymous community experience – how many people keep a similar mix and how well their fish get along. In the app and on the web. <a href="/akvarko/mapa">Open the map →</a>'
   ) ?></p></div>
   <div class="card lift"><span class="ico"><?= fa('book-open') ?></span><h3><?= t('Databáze s fotkami', 'Species with photos') ?></h3><p><?= t(
       $speciesCount . ' nejčastěji chovaných ryb, krevetek, šneků a axolotl – s parametry a fotkou. <a href="/akvarko/druhy">Prohlédnout →</a>',
       $speciesCount . ' popular fish, shrimp, snails and the axolotl – with parameters and a photo. <a href="/akvarko/druhy">Browse →</a>'
   ) ?></p></div>
+  <div class="card lift"><span class="ico"><?= fa('book-medical') ?></span><h3><?= t('Komunitní knihovna ryb', 'Community fish library') ?></h3><p><?= t(
+      'Chybí ti druh? Přidej ho se všemi parametry a zdroji, ze kterých jsi vycházel. Ostatní hodnotí důvěryhodnost (1–5 hvězd), píšou poznámky chovatelů a navrhují opravy, které schvaluje admin.',
+      'Missing a species? Add it with all parameters and the sources you used. Others rate how credible the data is (1–5 stars), write keeper notes and suggest corrections that an admin approves.'
+  ) ?></p></div>
   <div class="card lift"><span class="ico"><?= fa('lightbulb') ?></span><h3><?= t('Nápady komunity', 'Community ideas') ?></h3><p><?= t(
       'Co appce chybí? Přidej nápad, lajkuj a komentuj – co má nejvíc hlasů, přijde na řadu dřív. <a href="/akvarko/napady">Nápady →</a>',
       'Missing something? Post an idea, like and comment – the most liked ones get built first. <a href="/akvarko/napady">Ideas →</a>'
   ) ?></p></div>
-  <div class="card lift"><span class="ico"><?= fa('right-to-bracket') ?></span><h3><?= t('Účet i na webu', 'Your account on the web') ?></h3><p><?= t(
-      'Přihlas se kódem z appky, nebo e-mailem a heslem, a uvidíš svoje akvária, nápady a příspěvky i na počítači. <a href="/akvarko/ucet">Přihlásit →</a>',
-      'Sign in with a code from the app, or with e-mail and password, to see your aquariums, ideas and contributions on your computer. <a href="/akvarko/ucet">Sign in →</a>'
+  <div class="card lift"><span class="ico"><?= fa('language') ?></span><h3><?= t('Česky i anglicky', 'Czech and English') ?></h3><p><?= t(
+      'České a anglické příspěvky se ve výchozím stavu nemíchají. Filtr najdeš v Nastavení (appka) a přímo na stránce (web).',
+      'Czech and English posts don’t mix by default. Find the filter in Settings (app) or right on the page (web).'
+  ) ?></p></div>
+  <div class="card lift"><span class="ico"><?= fa('envelope-circle-check') ?></span><h3><?= t('Účet s e-mailem', 'Account with e-mail') ?></h3><p><?= t(
+      'Volitelný e-mail a heslo, ověření e-mailu a obnova hesla. Psát do komunity mohou jen ověřené účty, číst smí každý. E-maily zatím chodí z adresy shop@opicebot.cz.',
+      'Optional e-mail and password, e-mail verification and password reset. Only verified accounts can write in the community; reading is public. E-mails currently come from shop@opicebot.cz.'
+  ) ?></p></div>
+  <div class="card lift"><span class="ico"><?= fa('right-to-bracket') ?></span><h3><?= t('Na jiném telefonu i na webu', 'On another phone and on the web') ?></h3><p><?= t(
+      'Přihlas se e-mailem a heslem nebo kódem z appky – účet, nápady i příspěvky máš i na druhém telefonu a na počítači. <a href="/akvarko/ucet">Přihlásit →</a>',
+      'Sign in with e-mail and password or a code from the app – your account, ideas and contributions follow you to another phone and your computer. <a href="/akvarko/ucet">Sign in →</a>'
   ) ?></p></div>
   <div class="card lift"><span class="ico"><?= fa('shield-halved') ?></span><h3><?= t('Registrace jen když chceš', 'Sign-up only if you want') ?></h3><p><?= t(
-      'Účet se vytvoří sám s náhodným jménem – bez e-mailu, reklam a sledování. Ověřený e-mail potřebuješ jen na přispívání do komunity.',
-      'An account with a random name is created for you – no e-mail, ads or tracking. A verified e-mail is only needed to contribute to the community.'
+      'Appka funguje hned, s náhodným jménem a bez e-mailu, reklam a sledování. E-mail si přidáš, až budeš chtít přispívat nebo sdílet akvárium.',
+      'The app works right away, with a random name and no e-mail, ads or tracking. Add an e-mail when you want to contribute or share an aquarium.'
   ) ?></p></div>
+</div>
+
+<div class="card pg-cta-home">
+  <h3><?= fa('flask') ?> <?= t('Zkus si sestavit akvárko – bez instalace', 'Try building a tank – no install needed') ?></h3>
+  <p><?= t(
+      'Zkušební akvárko najdeš v appce i na webu. Poskládej si osádku a hned uvidíš, jestli se ryby k sobě hodí.',
+      'The playground is in the app and on the web. Put a stock together and see right away whether the fish suit each other.'
+  ) ?></p>
+  <p style="margin-top:12px"><a class="btn" href="/akvarko/playground"><?= fa('flask') ?> <?= t('Otevřít zkušební akvárko', 'Open the playground') ?></a></p>
 </div>
 
 <h2><?= t('Jak to vypadá', 'Screenshots') ?></h2>
