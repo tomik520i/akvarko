@@ -71,5 +71,6 @@ fun groupName(cz: String): String = if (!AppLang.isEn) cz else when (cz) {
     "Bezobratlí" -> "Invertebrates"
     "Mořské ryby" -> "Marine fish"
     "Mořští bezobratlí" -> "Marine invertebrates"
+    "Vlastní" -> "Custom"
     else -> cz
 }

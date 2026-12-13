@@ -1,4 +1,5 @@
-Feeding every N days: a reminder e.g. every 3 days that moves through the week and counts from the last feeding
-The app now offers the recommended feeding for your stock by itself – one tap to set it (axolotl: every 3 days)
-A tank created from the playground gets the recommended feeding right away
-Switch each feeding time between Weekdays / Every N days
+Custom species: save anything missing from the database on your phone only – no account, no approval, just a name and conditions
+When a search finds nothing, the app offers to create a custom species and add it to your tank right away
+Make your own version of any species with different conditions
+Custom species work in compatibility checks, feeding suggestions and the playground, and are shared with family along with the tank
+A verified account can publish a custom species to the library later

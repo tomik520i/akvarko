@@ -97,6 +97,7 @@ import cz.opicebot.akvarko.ui.species.SpeciesAdminQueueScreen
 import cz.opicebot.akvarko.ui.species.SpeciesDetailScreen
 import cz.opicebot.akvarko.ui.species.SpeciesEditorScreen
 import cz.opicebot.akvarko.ui.species.SpeciesListScreen
+import cz.opicebot.akvarko.ui.species.LocalSpeciesEditorScreen
 
 data class DeepLink(val open: String, val aquariumId: Long)
 
@@ -290,12 +291,23 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                     )
                 }
                 composable("aquarium/{id}/add", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
-                    AddFishScreen(aquariumId = e.arguments?.getLong("id") ?: 0, onDone = { nav.popBackStack() })
+                    val handle = e.savedStateHandle
+                    val newLocal by handle.getStateFlow<String?>("newLocalSpecies", null).collectAsStateWithLifecycle()
+                    AddFishScreen(
+                        aquariumId = e.arguments?.getLong("id") ?: 0,
+                        onDone = { nav.popBackStack() },
+                        onCreateOwn = { name, water ->
+                            nav.navigate("fishlib/local?name=${android.net.Uri.encode(name)}&water=${android.net.Uri.encode(water)}&back=1")
+                        },
+                        newLocalSpeciesId = newLocal,
+                        onNewLocalConsumed = { handle["newLocalSpecies"] = null },
+                    )
                 }
                 composable("species") {
                     SpeciesListScreen(
                         onOpen = { nav.navigate("species/$it") },
                         onAdd = { nav.navigate("fishlib/new") },
+                        onAddLocal = { nav.navigate("fishlib/local") },
                         onQueue = { nav.navigate("fishlib/queue") },
                     )
                 }
@@ -305,15 +317,54 @@ fun AppNav(deepLink: DeepLink?, onDeepLinkHandled: () -> Unit) {
                         onBack = { nav.popBackStack() },
                         onOpenSpecies = { nav.navigate("species/$it") },
                         onEdit = { nav.navigate("fishlib/edit/$it") },
+                        onEditLocal = { nav.navigate("fishlib/local?edit=${android.net.Uri.encode(it)}") },
+                        onMakeOwn = { nav.navigate("fishlib/local?from=${android.net.Uri.encode(it)}") },
+                        onPublishLocal = { nav.navigate("fishlib/new?fromLocal=${android.net.Uri.encode(it)}") },
                         onTryInPlayground = { nav.navigate("playground?sid=${android.net.Uri.encode(it)}") },
                     )
                 }
-                composable("fishlib/new") {
+                composable(
+                    "fishlib/new?fromLocal={fromLocal}",
+                    arguments = listOf(navArgument("fromLocal") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                ) { e ->
+                    val fromLocal = e.arguments?.getString("fromLocal")?.takeIf { it.isNotBlank() }
                     SpeciesEditorScreen(
                         editId = null,
+                        fromLocal = fromLocal,
                         onBack = { nav.popBackStack() },
-                        onSaved = { id -> nav.navigate("species/$id") { popUpTo("fishlib/new") { inclusive = true } } },
-                        onOpenExisting = { id -> nav.navigate("species/$id") { popUpTo("fishlib/new") { inclusive = true } } },
+                        onSaved = { id ->
+                            // po zveřejnění vlastního druhu zmizí i detail lokální kopie (už neexistuje)
+                            nav.navigate("species/$id") { popUpTo(if (fromLocal != null) "species/{sid}" else "fishlib/new?fromLocal={fromLocal}") { inclusive = true } }
+                        },
+                        onOpenExisting = { id -> nav.navigate("species/$id") { popUpTo("fishlib/new?fromLocal={fromLocal}") { inclusive = true } } },
+                    )
+                }
+                composable(
+                    "fishlib/local?edit={edit}&from={from}&name={name}&water={water}&back={back}",
+                    arguments = listOf("edit", "from", "name", "water", "back").map {
+                        navArgument(it) { type = NavType.StringType; nullable = true; defaultValue = null }
+                    },
+                ) { e ->
+                    val editId = e.arguments?.getString("edit")?.takeIf { it.isNotBlank() }
+                    val back = e.arguments?.getString("back") == "1"
+                    LocalSpeciesEditorScreen(
+                        editId = editId,
+                        fromId = e.arguments?.getString("from")?.takeIf { it.isNotBlank() },
+                        prefillName = e.arguments?.getString("name"),
+                        waterHint = e.arguments?.getString("water"),
+                        onBack = { nav.popBackStack() },
+                        onSaved = { id ->
+                            when {
+                                back -> {
+                                    nav.previousBackStackEntry?.savedStateHandle?.set("newLocalSpecies", id)
+                                    nav.popBackStack()
+                                }
+                                editId != null -> nav.popBackStack()
+                                else -> nav.navigate("species/$id") {
+                                    popUpTo("fishlib/local?edit={edit}&from={from}&name={name}&water={water}&back={back}") { inclusive = true }
+                                }
+                            }
+                        },
                     )
                 }
                 composable("fishlib/edit/{sid}") { e ->

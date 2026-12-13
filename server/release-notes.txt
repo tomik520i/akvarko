@@ -1,4 +1,5 @@
-Krmení každých N dní: připomínka třeba každé 3 dny, posouvá se přes celý týden a počítá od posledního nakrmení
-Appka sama nabídne doporučené krmení podle osádky – jedním klepnutím Nastavit (axolotl: každé 3 dny)
-Akvárko vytvořené ze zkušebního akvárka dostane doporučené krmení rovnou
-U každého času krmení přepneš Dny v týdnu / Každých N dní
+Vlastní druhy: co v databázi chybí, si uložíš jen do telefonu – bez účtu a bez schvalování, stačí název a podmínky
+Když hledání nic nenajde, appka rovnou nabídne vytvořit vlastní druh a pak ho přidat do akvária
+U každého druhu si můžeš udělat vlastní verzi s jinými podmínkami
+Vlastní druh funguje v kontrole soužití, doporučeném krmení i zkušebním akváriu a s rodinou se sdílí spolu s akváriem
+Ověřený účet může vlastní druh později zveřejnit v knihovně

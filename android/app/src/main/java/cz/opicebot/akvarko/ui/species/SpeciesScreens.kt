@@ -57,6 +57,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Lock
 import cz.opicebot.akvarko.data.adminSpeciesQueue
@@ -120,7 +131,8 @@ fun SpeciesRow(s: Species, onClick: () -> Unit, trailing: (@Composable () -> Uni
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(s.latin, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.latin.isNotBlank()) Text(s.latin, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.local) LocalBadge(Modifier.padding(vertical = 2.dp), short = true)
                 if (s.community) {
                     Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         CommunityBadge(s)
@@ -141,7 +153,7 @@ fun SpeciesRow(s: Species, onClick: () -> Unit, trailing: (@Composable () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeciesListScreen(onOpen: (String) -> Unit, onAdd: () -> Unit = {}, onQueue: () -> Unit = {}) {
+fun SpeciesListScreen(onOpen: (String) -> Unit, onAdd: () -> Unit = {}, onQueue: () -> Unit = {}, onAddLocal: () -> Unit = {}) {
     var query by rememberSaveable { mutableStateOf("") }
     var byRating by rememberSaveable { mutableStateOf(false) }
     val repo = AppGraph.species
@@ -173,11 +185,19 @@ fun SpeciesListScreen(onOpen: (String) -> Unit, onAdd: () -> Unit = {}, onQueue:
             item(key = "add") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GlassButton(onClick = onAddLocal) {
+                            Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
+                            Text(tr("Vlastní druh", "Custom species"))
+                        }
                         GlassButton(onClick = onAdd, enabled = verified, tint = MaterialTheme.colorScheme.primary) {
                             Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
                             Text(tr("Přidat druh do knihovny", "Add a species to the library"))
                         }
                     }
+                    Text(
+                        tr("Vlastní druh je jen u tebe, druh v knihovně uvidí všichni.", "A custom species stays with you, a library species is public."),
+                        style = MaterialTheme.typography.bodySmall, color = OnOceanMuted, modifier = Modifier.padding(start = 6.dp),
+                    )
                     if (!verified && settings != null) VerifyHintOnOcean()
                     if (admin) {
                         GlassButton(onClick = onQueue) {
@@ -241,7 +261,10 @@ private fun VerifyHintOnOcean() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (String) -> Unit = {}, onEdit: (String) -> Unit = {}, onTryInPlayground: (String) -> Unit = {}) {
+fun SpeciesDetailScreen(
+    speciesId: String, onBack: () -> Unit, onOpenSpecies: (String) -> Unit = {}, onEdit: (String) -> Unit = {}, onTryInPlayground: (String) -> Unit = {},
+    onEditLocal: (String) -> Unit = {}, onMakeOwn: (String) -> Unit = {}, onPublishLocal: (String) -> Unit = {},
+) {
     val data by AppGraph.species.state.collectAsStateWithLifecycle()
     val s = data[speciesId]
     val context = LocalContext.current
@@ -278,6 +301,7 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
                     Text(s.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    if (s.local) LocalBadge(Modifier.padding(vertical = 4.dp))
                     if (s.community) {
                         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             CommunityBadge(s)
@@ -285,7 +309,7 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
                             RatingLine(s)
                         }
                     }
-                    Text(s.latin, style = MaterialTheme.typography.titleMedium, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (s.latin.isNotBlank()) Text(s.latin, style = MaterialTheme.typography.titleMedium, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val aka = (if (AppLang.isEn) listOf(s.cz) else emptyList()) + s.aka
                     if (aka.isNotEmpty()) {
                         Text(tr("Také: ", "Also: ") + aka.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -314,6 +338,14 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
             GlassButton(onClick = { onTryInPlayground(s.id) }, modifier = Modifier.padding(top = 12.dp)) {
                 Icon(Icons.Rounded.SetMeal, null, Modifier.size(18.dp))
                 Text(tr("Vyzkoušet v zkušebním akváriu", "Try in the playground"))
+            }
+            if (!s.local) {
+                GlassButton(onClick = { onMakeOwn(s.id) }, modifier = Modifier.padding(top = 8.dp)) {
+                    Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
+                    Text(tr("Udělat si vlastní verzi", "Make my own version"))
+                }
+            } else {
+                LocalSpeciesActions(s, onEdit = { onEditLocal(s.id) }, onPublish = { onPublishLocal(s.id) }, onDeleted = onBack)
             }
             // mapa funguje i bez sítě (jen podle pravidel) – tlačítko proto nezávisí na komunitních datech
             val openMap = LocalOpenMap.current
@@ -358,8 +390,86 @@ fun SpeciesDetailScreen(speciesId: String, onBack: () -> Unit, onOpenSpecies: (S
                     }
                 }
             }
-            SpeciesCommunityLibrary(s, onEdit = { onEdit(s.id) }, onRemoved = onBack)
-            SpeciesCommunitySection(s, onOpenSpecies)
+            if (!s.local) {
+                SpeciesCommunityLibrary(s, onEdit = { onEdit(s.id) }, onRemoved = onBack)
+                SpeciesCommunitySection(s, onOpenSpecies)
+            }
+        }
+    }
+}
+
+/** Štítek „Vlastní druh“ (jen v telefonu). */
+@Composable
+internal fun LocalBadge(modifier: Modifier = Modifier, short: Boolean = false) {
+    val color = MaterialTheme.colorScheme.tertiary
+    Row(
+        modifier.clip(CircleShape).background(color.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.PhoneAndroid, null, Modifier.size(13.dp), tint = color)
+        Spacer(Modifier.width(4.dp))
+        Text(
+            if (short) tr("vlastní", "custom") else tr("Vlastní druh – jen u tebe", "Custom species – only yours"),
+            style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** Upravit / smazat / zveřejnit vlastní druh. */
+@Composable
+private fun LocalSpeciesActions(s: Species, onEdit: () -> Unit, onPublish: () -> Unit, onDeleted: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
+    val stock by AppGraph.dao.observeAllStock().collectAsStateWithLifecycle(initialValue = emptyList())
+    val aquariums by AppGraph.dao.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    var confirm by remember { mutableStateOf(false) }
+    val usedIn = remember(stock, aquariums, s.id) {
+        val ids = stock.filter { it.speciesId == s.id }.map { it.aquariumId }.toSet()
+        aquariums.filter { it.id in ids }.map { it.name }
+    }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlassButton(onClick = onEdit) {
+            Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
+            Text(tr("Upravit", "Edit"))
+        }
+        GlassButton(onClick = { confirm = true }) {
+            Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp))
+            Text(tr("Smazat", "Delete"))
+        }
+    }
+    if (settings?.verified == true) {
+        GlassButton(onClick = onPublish, modifier = Modifier.padding(top = 8.dp)) {
+            Icon(Icons.Rounded.Public, null, Modifier.size(18.dp))
+            Text(tr("Zveřejnit v knihovně", "Publish to the library"))
+        }
+    } else if (settings != null) {
+        Text(
+            tr("Zveřejnit může ověřený účet (Nastavení → Účet).", "Only a verified account can publish (Settings → Account)."),
+            style = MaterialTheme.typography.bodySmall, color = OnOceanMuted, modifier = Modifier.padding(top = 8.dp, start = 6.dp),
+        )
+    }
+    if (confirm) {
+        if (usedIn.isNotEmpty()) {
+            val names = usedIn.joinToString(", ")
+            AlertDialog(
+                onDismissRequest = { confirm = false },
+                title = { Text(s.shortName) },
+                text = { Text(tr("Tento druh máš v akváriu: $names. Nejdřív ho z nich odeber.", "This species is in: $names. Remove it from them first.")) },
+                confirmButton = { TextButton(onClick = { confirm = false }) { Text("OK") } },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { confirm = false },
+                title = { Text(tr("Smazat vlastní druh?", "Delete custom species?")) },
+                text = { Text(tr("Druh „${s.shortName}“ se smaže z telefonu. Nejde to vrátit.", "“${s.shortName}” will be deleted from this phone. This can’t be undone.")) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirm = false
+                        scope.launch { AppGraph.species.deleteLocal(s.id); onDeleted() }
+                    }) { Text(tr("Smazat", "Delete")) }
+                },
+                dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("Zrušit", "Cancel")) } },
+            )
         }
     }
 }

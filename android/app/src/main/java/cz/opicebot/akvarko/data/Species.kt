@@ -70,6 +70,7 @@ data class Species(
     val noteEn: String = "",
     // ---- komunitní knihovna (vestavěné druhy mají výchozí hodnoty)
     val community: Boolean = false,     // přidal ho uživatel appky
+    val local: Boolean = false,         // vlastní druh – jen v tomhle telefonu (a u rodiny přes sdílení)
     val status: String = "",            // community | approved (u komunitních)
     val sources: String = "",           // odkud autor čerpal (veřejné)
     val rating: Double? = null,         // věrohodnost údajů – průměr 1–5, null = zatím nehodnoceno
@@ -197,6 +198,7 @@ class SpeciesRepository(context: Context) {
     private val cacheFile get() = File(app.filesDir, CACHE_FILE)
     private val mutex = Mutex()
     @Volatile private var cache = CatalogCache()
+    @Volatile private var localList: List<Species> = emptyList()
     @Volatile private var lastAttempt = 0L
 
     private val builtin: List<Species> by lazy {
@@ -207,6 +209,7 @@ class SpeciesRepository(context: Context) {
 
     private val _state: MutableStateFlow<SpeciesData> by lazy {
         cache = readCache()
+        localList = readLocals()
         MutableStateFlow(build(cache))
     }
 
@@ -220,6 +223,64 @@ class SpeciesRepository(context: Context) {
 
     /** Je to vestavěný druh (ne komunitní)? */
     fun isBuiltin(id: String): Boolean = id in builtinIds
+
+    /** Je to můj vlastní (lokální) druh? */
+    fun isLocal(id: String): Boolean { _state.value; return localList.any { it.id == id } }
+
+    /** Vlastní druhy uložené v telefonu. */
+    val locals: List<Species> get() { _state.value; return localList }
+
+    /** Nové unikátní id vlastního druhu: „my-nazev-ab12“. */
+    fun newLocalId(name: String): String {
+        val base = "my-" + slug(name).take(40).trimEnd('-').ifBlank { "druh" } + "-"
+        val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
+        val taken = all.map { it.id }.toSet() + localList.map { it.id }
+        while (true) {
+            val id = base + (1..4).map { chars.random() }.joinToString("")
+            if (id !in taken) return id
+        }
+    }
+
+    /** Uloží (nový / upravený) vlastní druh. */
+    suspend fun saveLocal(s: Species) = withContext(Dispatchers.IO) {
+        ensureLoaded()
+        mutex.withLock {
+            val v = s.copy(local = true, community = false, status = "", sources = "", rating = null, ratings = 0)
+            if (v.id in builtinIds || cache.species.any { it.id == v.id }) return@withLock
+            localList = if (localList.any { it.id == v.id }) localList.map { if (it.id == v.id) v else it } else localList + v
+            writeLocals(localList)
+            _state.value = build(cache)
+        }
+    }
+
+    /** Smaže vlastní druh (kontrola, jestli není v akváriu, je na volajícím). */
+    suspend fun deleteLocal(id: String) = withContext(Dispatchers.IO) {
+        ensureLoaded()
+        mutex.withLock {
+            if (localList.none { it.id == id }) return@withLock
+            localList = localList.filter { it.id != id }
+            writeLocals(localList)
+            _state.value = build(cache)
+        }
+    }
+
+    /** Přijme vlastní druhy od rodiny (sdílené akvárko); vestavěné a komunitní id přeskočí. */
+    suspend fun importLocal(list: List<Species>) = withContext(Dispatchers.IO) {
+        ensureLoaded()
+        if (list.isEmpty()) return@withContext
+        mutex.withLock {
+            var cur = localList
+            for (s in list) {
+                if (s.id in builtinIds || cache.species.any { it.id == s.id }) continue
+                val v = s.copy(local = true, community = false, status = "", sources = "", rating = null, ratings = 0)
+                cur = if (cur.any { it.id == v.id }) cur.map { if (it.id == v.id) v else it } else cur + v
+            }
+            if (cur == localList) return@withLock
+            localList = cur
+            writeLocals(localList)
+            _state.value = build(cache)
+        }
+    }
 
     /** Přidal jsem tenhle druh já? */
     fun isMine(id: String): Boolean = id in _state.value.mine
@@ -333,7 +394,11 @@ class SpeciesRepository(context: Context) {
     private fun build(c: CatalogCache): SpeciesData {
         val base = builtin.map { b -> c.overrides[b.id]?.let { applyOverride(b, it) } ?: b }
         val community = c.species.filter { it.id !in builtinIds }.distinctBy { it.id }
-        val all = base + community
+        val communityIds = community.map { it.id }.toSet()
+        val mineLocal = localList.filter { it.id !in builtinIds && it.id !in communityIds }
+            .distinctBy { it.id }
+            .map { it.copy(local = true, community = false) }
+        val all = base + community + mineLocal
         val ids = all.map { it.id }.toSet()
         val retired = c.retired.filter { it.id !in ids }.associateBy { it.id }
         return SpeciesData(all, retired, c.fetchedAt, c.mine.toSet())
@@ -352,6 +417,27 @@ class SpeciesRepository(context: Context) {
         CatalogCache()
     }
 
+    private val localFile get() = File(app.filesDir, LOCAL_FILE)
+
+    private fun readLocals(): List<Species> = runCatching {
+        val f = localFile
+        if (!f.exists()) emptyList() else json.decodeFromString<List<Species>>(f.readText(Charsets.UTF_8))
+    }.getOrElse {
+        Log.w(TAG, "local species unreadable: ${it.message}")
+        emptyList()
+    }
+
+    private fun writeLocals(list: List<Species>) {
+        runCatching {
+            val tmp = File(app.filesDir, "$LOCAL_FILE.tmp")
+            tmp.writeText(json.encodeToString(kotlinx.serialization.builtins.ListSerializer(Species.serializer()), list), Charsets.UTF_8)
+            if (!tmp.renameTo(localFile)) {
+                localFile.delete()
+                tmp.renameTo(localFile)
+            }
+        }.onFailure { Log.w(TAG, "local species write failed: ${it.message}") }
+    }
+
     private fun writeCache(c: CatalogCache) {
         runCatching {
             val tmp = File(app.filesDir, "$CACHE_FILE.tmp")
@@ -366,6 +452,7 @@ class SpeciesRepository(context: Context) {
     companion object {
         private const val TAG = "SpeciesRepository"
         private const val CACHE_FILE = "species_catalog.json"
+        private const val LOCAL_FILE = "species_local.json"
 
         /** Tolerantní JSON pro druhy (čísla v uvozovkách, null místo výchozí hodnoty…). */
         internal val json = Json {
@@ -378,7 +465,7 @@ class SpeciesRepository(context: Context) {
         /** I s výchozími hodnotami (oprava „nip: false“ musí přepsat vestavěné „true“). */
         private val jsonAll = Json(json) { encodeDefaults = true }
 
-        private val BOOL_FIELDS = setOf("nip", "longFins", "snails", "males", "community", "mine")
+        private val BOOL_FIELDS = setOf("nip", "longFins", "snails", "males", "community", "local", "mine")
         private val NUM_FIELDS = setOf("tMin", "tMax", "phMin", "phMax", "size", "pred", "rating")
         private val INT_FIELDS = setOf("vol", "school", "shrimp", "feed", "feedJ", "feedJMax", "feedA", "feedAMax", "ratings")
         private val STR_FIELDS = setOf("id", "latin", "cz", "en", "group", "kind", "temper", "water", "layer", "diet", "dietEn", "note", "noteEn", "status", "sources", "feedJPer", "feedAPer", "feedJNote", "feedJNoteEn", "feedANote", "feedANoteEn")

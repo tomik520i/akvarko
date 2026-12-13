@@ -135,6 +135,11 @@ object TankShare {
             put("stock", buildJsonArray {
                 stock.forEach { add(buildJsonObject { put("speciesId", it.speciesId); put("count", it.count); put("stage", it.stage) }) }
             })
+            // vlastní (lokální) druhy z osádky – rodině se přenesou spolu s akváriem
+            val custom = stock.map { it.speciesId }.distinct().mapNotNull { id -> AppGraph.species[id]?.takeIf { it.local } }.take(20)
+            if (custom.isNotEmpty()) put("custom", buildJsonArray {
+                custom.forEach { s -> add(lenient.encodeToJsonElement(Species.serializer(), s.copy(local = false))) }
+            })
             put("feed", buildJsonArray {
                 feed.forEach { add(buildJsonObject { put("minuteOfDay", it.minuteOfDay); put("daysMask", it.daysMask); put("enabled", it.enabled); put("everyDays", it.everyDays); put("anchorDay", it.anchorDay) }) }
             })
@@ -168,6 +173,10 @@ object TankShare {
                 targetTemp = if (snap.containsKey("targetTemp")) temp else a.targetTemp,
             )
         )
+        (snap["custom"] as? JsonArray)?.let { arr ->
+            val list = arr.take(20).mapNotNull { SpeciesRepository.parseSpecies(it) }
+            if (list.isNotEmpty()) AppGraph.species.importLocal(list)
+        }
         (snap["stock"] as? JsonArray)?.let { arr ->
             val wanted = arr.mapNotNull { e ->
                 val o = e as? JsonObject ?: return@mapNotNull null

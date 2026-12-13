@@ -59,7 +59,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-private val formSaver = Saver<SnapshotStateMap<String, String>, HashMap<String, String>>(
+internal val formSaver = Saver<SnapshotStateMap<String, String>, HashMap<String, String>>(
     save = { HashMap(it.toMap()) },
     restore = { m -> mutableStateMapOf<String, String>().also { it.putAll(m) } },
 )
@@ -150,9 +150,10 @@ private fun buildFields(f: Map<String, String>, withLatin: Boolean, withSources:
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpeciesEditorScreen(editId: String?, onBack: () -> Unit, onSaved: (String) -> Unit, onOpenExisting: (String) -> Unit = {}) {
+fun SpeciesEditorScreen(editId: String?, onBack: () -> Unit, onSaved: (String) -> Unit, onOpenExisting: (String) -> Unit = {}, fromLocal: String? = null) {
     val repo = AppGraph.species
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val data by repo.state.collectAsStateWithLifecycle()
     val settings by AppGraph.settings.flow.collectAsStateWithLifecycle(initialValue = null)
     val editing = editId?.let { data[it] }
@@ -175,15 +176,20 @@ fun SpeciesEditorScreen(editId: String?, onBack: () -> Unit, onSaved: (String) -
         return
     }
 
+    val localSource = if (editId == null) fromLocal?.takeIf { it.isNotBlank() }?.let { data[it] }?.takeIf { it.local } else null
     val builtinEdit = editing != null && !editing.community
     val requireSources = editId == null || editing?.community == true
-    val form = rememberSaveable(editId, saver = formSaver) {
+    val form = rememberSaveable(editId, fromLocal, saver = formSaver) {
         mutableStateMapOf<String, String>().also { m ->
             m.putAll(defaultForm())
             if (editing != null) {
                 m["latin"] = editing.latin
                 PROPOSABLE_FIELDS.forEach { m[it.key] = editing.rawValue(it.key) }
                 m["sources"] = editing.sources
+            } else if (localSource != null) {
+                m["latin"] = localSource.latin
+                PROPOSABLE_FIELDS.forEach { m[it.key] = localSource.rawValue(it.key) }
+                if (localSource.group == "Vlastní") m["group"] = ""
             }
         }
     }
@@ -215,6 +221,7 @@ fun SpeciesEditorScreen(editId: String?, onBack: () -> Unit, onSaved: (String) -
                 val fields = buildFields(form, withLatin = editId == null, withSources = requireSources)
                 val saved = if (editId == null) AppGraph.api.createSpecies(fields) else AppGraph.api.editSpecies(editId, fields)
                 repo.putLocal(saved, mine = editId == null)
+                if (localSource != null) replaceLocalWithPublished(context, localSource.id, saved.id)
                 scope.launch { repo.refresh() }
                 onSaved(saved.id)
             } catch (e: SpeciesApiException) {
@@ -396,6 +403,23 @@ fun SpeciesEditorScreen(editId: String?, onBack: () -> Unit, onSaved: (String) -
             }
         }
     }
+}
+
+/** Po zveřejnění vlastního druhu: v akváriích ho nahradit novým id (sloučit počty), smazat lokální kopii. */
+private suspend fun replaceLocalWithPublished(context: android.content.Context, from: String, to: String) {
+    val dao = AppGraph.dao
+    val rows = dao.stockOfSpecies(from)
+    val aquariums = rows.map { it.aquariumId }.distinct()
+    for (r in rows) {
+        val twin = dao.stock(r.aquariumId).firstOrNull { it.speciesId == to && it.stage == r.stage }
+        if (twin != null) {
+            dao.updateStock(twin.copy(count = twin.count + r.count))
+            dao.deleteStock(r)
+        }
+    }
+    dao.replaceSpecies(from, to)
+    aquariums.forEach { cz.opicebot.akvarko.data.TankShare.localChanged(context, it) }
+    AppGraph.species.deleteLocal(from)
 }
 
 /** Výběr jedné z možností (segmentový přepínač). */

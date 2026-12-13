@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
@@ -77,7 +78,13 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
+fun AddFishScreen(
+    aquariumId: Long,
+    onDone: () -> Unit,
+    onCreateOwn: (name: String, water: String) -> Unit = { _, _ -> },
+    newLocalSpeciesId: String? = null,
+    onNewLocalConsumed: () -> Unit = {},
+) {
     val dao = AppGraph.dao
     val scope = rememberCoroutineScope()
     val aquarium by dao.observe(aquariumId).collectAsStateWithLifecycle(initialValue = null)
@@ -90,6 +97,14 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
     fun wrongWater(s: Species) = if (wt == "MARINE") s.isFresh else s.isMarine
     val results = remember(query, speciesData, wt) { speciesData.search(query).sortedBy { wrongWater(it) } }
     LaunchedEffect(Unit) { AppGraph.species.refreshIfStale() }
+    // právě vytvořený vlastní druh rovnou nabídnout k přidání
+    LaunchedEffect(newLocalSpeciesId, speciesData) {
+        if (newLocalSpeciesId != null) {
+            speciesData[newLocalSpeciesId]?.let { picked = it }
+            onNewLocalConsumed()
+        }
+    }
+    val createOwn = { onCreateOwn(query.trim(), wt ?: "TROPICAL") }
 
     GlassPage(
         title = tr("Přidat do: ", "Add to: ") + (aquarium?.name ?: ""),
@@ -98,7 +113,19 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
     ) {
         SpeciesSearchField(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (results.isEmpty()) {
-            EmptyState(Icons.Rounded.SearchOff, tr("Nic nenalezeno", "Nothing found"), tr("Zkus jiný název – český, anglický nebo latinský.", "Try another name – English, Czech or Latin."))
+            // tlačítko jako akce prázdného stavu (EmptyState zabírá celou plochu – pod ním by bylo mimo obrazovku)
+            EmptyState(
+                Icons.Rounded.SearchOff, tr("Nic nenalezeno", "Nothing found"),
+                tr("Zkus jiný název – český, anglický nebo latinský. Nebo si ho ulož jako vlastní druh.", "Try another name – English, Czech or Latin. Or save it as a custom species."),
+            ) {
+                GlassButton(onClick = createOwn, tint = MaterialTheme.colorScheme.primary) {
+                    Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
+                    Text(
+                        if (query.isBlank()) tr("Vytvořit vlastní druh", "Create a custom species") else tr("Vytvořit vlastní druh „${query.trim()}“", "Create custom species “${query.trim()}”"),
+                        maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
         } else {
             LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, LocalNavInset.current + 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(results, key = { it.id }) { s ->
@@ -109,6 +136,17 @@ fun AddFishScreen(aquariumId: Long, onDone: () -> Unit) {
                             if (wt == "MARINE") tr("sladkovodní", "freshwater") else tr("mořský druh", "marine species"),
                             style = MaterialTheme.typography.labelMedium, color = Level.WARN.color(),
                         )
+                    }
+                }
+                item(key = "own") {
+                    GlassCard(Modifier.fillMaxWidth(), style = GlassStyle.Light) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(tr("Nenašel jsi svůj druh?", "Can’t find yours?"), style = MaterialTheme.typography.titleSmall)
+                            GlassButton(onClick = createOwn) {
+                                Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
+                                Text(tr("Vytvořit vlastní", "Create your own"))
+                            }
+                        }
                     }
                 }
             }
@@ -156,7 +194,7 @@ fun CountDialog(
         title = { Text(species.name) },
         text = {
             Column {
-                Text(species.latin, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (species.latin.isNotBlank()) Text(species.latin, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     IconButton(onClick = { if (count > 1) count-- }) { Icon(Icons.Default.Remove, tr("Méně", "Fewer")) }
                     Text(pieces(count), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 12.dp))

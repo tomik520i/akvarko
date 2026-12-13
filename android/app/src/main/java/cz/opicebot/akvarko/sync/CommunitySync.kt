@@ -53,7 +53,7 @@ object CommunitySync {
                         streakDays = feedStreak(fedTimes),
                         feeds30d = fedTimes.count { it > now - 30 * DAY },
                         lastFedAt = fedTimes.maxOrNull()?.let { Instant.ofEpochMilli(it).toString() },
-                        stock = entries.map { it.speciesId to it.count },
+                        stock = entries.filter { !AppGraph.species.isLocal(it.speciesId) }.map { it.speciesId to it.count },
                     )
                 }, account)
             }

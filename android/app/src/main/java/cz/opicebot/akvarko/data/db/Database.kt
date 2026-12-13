@@ -111,6 +111,13 @@ interface AquariumDao {
     @Query("SELECT * FROM stock WHERE aquariumId = :aquariumId")
     suspend fun stock(aquariumId: Long): List<StockEntry>
 
+    /** Řádky osádky s daným druhem ve všech akváriích (vlastní druh → zveřejněný). */
+    @Query("SELECT * FROM stock WHERE speciesId = :speciesId")
+    suspend fun stockOfSpecies(speciesId: String): List<StockEntry>
+
+    @Query("UPDATE stock SET speciesId = :to WHERE speciesId = :from")
+    suspend fun replaceSpecies(from: String, to: String)
+
     @Insert
     suspend fun insertStock(s: StockEntry): Long
 
