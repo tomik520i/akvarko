@@ -62,9 +62,11 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
     <div class="card pg-picker">
       <h2><?= fa('circle-plus') ?> <?= t('Přidat druh', 'Add a species') ?></h2>
       <input type="search" id="pg-q" placeholder="<?= h(t('Hledat: neonka, gupka, Betta, axolotl…', 'Search: neon, guppy, Betta, axolotl…')) ?>" autocomplete="off" aria-label="<?= h(t('Hledat druh', 'Search species')) ?>">
+      <p class="pg-own-row"><button type="button" class="btn small secondary" id="pg-new"><?= fa('pen-to-square') ?> <?= t('Vlastní druh', 'Custom species') ?></button></p>
       <p class="muted pg-hint"><?= fa('circle-info') ?> <?= t('Tečka u druhu ukazuje, jak by se k současné osádce hodil.', 'The dot next to a species shows how it would fit your current stock.') ?></p>
       <ul class="pg-results" id="pg-results" aria-label="<?= h(t('Druhy', 'Species')) ?>"></ul>
-      <p class="muted" id="pg-none" hidden><?= t('Nic nenalezeno. Zkus jiný název – český, latinský nebo lidový.', 'Nothing found. Try another name – English, Czech or Latin.') ?></p>
+      <p class="muted" id="pg-none" hidden><?= t('Nic nenalezeno. Zkus jiný název – český, latinský nebo lidový.', 'Nothing found. Try another name – English, Czech or Latin.') ?> <button type="button" class="btn small secondary" id="pg-none-new" hidden></button></p>
+      <div id="pg-mine" class="pg-mine" hidden></div>
     </div>
   </div>
 
@@ -93,13 +95,50 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
 
     <div class="card pg-share">
       <h3><?= fa('share-nodes') ?> <?= t('Sdílet', 'Share') ?></h3>
-      <p class="muted" style="margin-bottom:10px"><?= t('Složení je uložené v odkazu – kdo ho otevře, uvidí stejné akvárko.', 'The composition is stored in the link – whoever opens it sees the same tank.') ?></p>
+      <p class="muted" style="margin-bottom:10px"><?= t('Složení je uložené v odkazu – kdo ho otevře, uvidí stejné akvárko.', 'The composition is stored in the link – whoever opens it sees the same tank.') ?> <?= t('Vlastní druhy se pošlou v odkazu.', 'Custom species travel in the link.') ?></p>
       <button type="button" class="btn small" id="pg-copy"><?= fa('link') ?> <span><?= t('Zkopírovat odkaz', 'Copy link') ?></span></button>
     </div>
   </div>
 </div>
 
 <button type="button" class="pg-bar-m" id="pg-bar" hidden aria-live="polite"></button>
+
+<dialog class="sheet pg-custom" id="pg-custom" aria-labelledby="pc-title">
+  <button class="btn secondary close" type="button" data-pc-close aria-label="<?= h(t('Zavřít', 'Close')) ?>"><?= fa('xmark') ?></button>
+  <form class="body" id="pc-form" novalidate>
+    <h2 id="pc-title" data-new="<?= h(t('Vlastní druh', 'Custom species')) ?>" data-edit="<?= h(t('Upravit vlastní druh', 'Edit custom species')) ?>" style="margin:0 40px 8px 0"></h2>
+    <p class="muted pg-lock"><?= fa('lock') ?> <?= t(
+        'Uloží se jen v tomhle prohlížeči – nikam se neposílá a nic se neschvaluje. Když pošleš odkaz na akvárko, druh se pošle s ním.',
+        'Saved in this browser only – never sent anywhere and needs no approval. If you share the tank link, the species goes with it.'
+    ) ?></p>
+    <div class="pg-grid">
+        <div class="pg-f pg-wide" data-f="name"><label for="pc-name"><?= t('Název', 'Name') ?></label><input type="text" id="pc-name" maxlength="60" autocomplete="off"><p class="pg-err" id="pc-name-e" role="alert" hidden></p></div>
+        <div class="pg-f pg-wide" data-f="kind"><span class="pg-fl" id="pc-kind-l"><?= t('Typ', 'Type') ?></span><div class="pg-seg" role="group" aria-labelledby="pc-kind-l" data-seg="kind"><button type="button" class="chip" data-v="fish" aria-pressed="false"><?= t('Ryba', 'Fish') ?></button><button type="button" class="chip" data-v="shrimp" aria-pressed="false"><?= t('Krevetka', 'Shrimp') ?></button><button type="button" class="chip" data-v="snail" aria-pressed="false"><?= t('Šnek', 'Snail') ?></button><button type="button" class="chip" data-v="amphibian" aria-pressed="false"><?= t('Obojživelník', 'Amphibian') ?></button></div></div>
+        <div class="pg-f pg-wide" data-f="water"><span class="pg-fl" id="pc-water-l"><?= t('Voda', 'Water') ?></span><div class="pg-seg" role="group" aria-labelledby="pc-water-l" data-seg="water"><button type="button" class="chip" data-v="fresh" aria-pressed="false"><?= t('Sladká', 'Fresh') ?></button><button type="button" class="chip" data-v="brackish" aria-pressed="false"><?= t('Brakická', 'Brackish') ?></button><button type="button" class="chip" data-v="marine" aria-pressed="false"><?= t('Mořská', 'Marine') ?></button></div></div>
+        <div class="pg-f pg-pair" data-f="t"><span class="pg-fl" id="pc-t-l"><?= t('Teplota °C', 'Temperature °C') ?></span><div class="pg-two" role="group" aria-labelledby="pc-t-l"><input type="text" id="pc-tMin" inputmode="decimal" autocomplete="off" aria-label="<?= h(t('od', 'from')) ?>"><span aria-hidden="true">–</span><input type="text" id="pc-tMax" inputmode="decimal" autocomplete="off" aria-label="<?= h(t('do', 'to')) ?>"></div><p class="pg-err" id="pc-t-e" role="alert" hidden></p></div>
+        <div class="pg-f pg-pair" data-f="ph"><span class="pg-fl" id="pc-ph-l"><?= t('pH', 'pH') ?></span><div class="pg-two" role="group" aria-labelledby="pc-ph-l"><input type="text" id="pc-phMin" inputmode="decimal" autocomplete="off" aria-label="<?= h(t('od', 'from')) ?>"><span aria-hidden="true">–</span><input type="text" id="pc-phMax" inputmode="decimal" autocomplete="off" aria-label="<?= h(t('do', 'to')) ?>"></div><p class="pg-err" id="pc-ph-e" role="alert" hidden></p></div>
+        <div class="pg-f" data-f="size"><label for="pc-size"><?= t('Velikost (cm)', 'Size (cm)') ?></label><input type="text" id="pc-size" inputmode="decimal" autocomplete="off"><p class="pg-err" id="pc-size-e" role="alert" hidden></p></div>
+        <div class="pg-f" data-f="vol"><label for="pc-vol"><?= t('Min. objem (l)', 'Min. volume (l)') ?></label><input type="text" id="pc-vol" inputmode="decimal" autocomplete="off"><p class="pg-err" id="pc-vol-e" role="alert" hidden></p></div>
+        <div class="pg-f" data-f="school"><label for="pc-school"><?= t('Min. hejno (ks)', 'Min. group (pcs)') ?></label><input type="text" id="pc-school" inputmode="decimal" autocomplete="off"><small class="muted"><?= t('0 = bez hejna', '0 = no group') ?></small><p class="pg-err" id="pc-school-e" role="alert" hidden></p></div>
+        <div class="pg-f pg-wide" data-f="temper"><span class="pg-fl" id="pc-temper-l"><?= t('Povaha', 'Temperament') ?></span><div class="pg-seg" role="group" aria-labelledby="pc-temper-l" data-seg="temper"><button type="button" class="chip" data-v="P" aria-pressed="false"><?= t('Mírumilovná', 'Peaceful') ?></button><button type="button" class="chip" data-v="S" aria-pressed="false"><?= t('Polo-agresivní', 'Semi-aggressive') ?></button><button type="button" class="chip" data-v="A" aria-pressed="false"><?= t('Agresivní', 'Aggressive') ?></button></div></div>
+    </div>
+    <details class="pg-more" id="pc-more">
+      <summary><?= t('Více podrobností', 'More details') ?></summary>
+      <div class="pg-grid">
+        <div class="pg-f pg-wide" data-f="latin"><label for="pc-latin"><?= t('Latinský název', 'Latin name') ?></label><input type="text" id="pc-latin" maxlength="80" autocomplete="off"><p class="pg-err" id="pc-latin-e" role="alert" hidden></p></div>
+        <div class="pg-f pg-wide" data-f="layer"><span class="pg-fl" id="pc-layer-l"><?= t('Kde plave', 'Swims in') ?></span><div class="pg-seg" role="group" aria-labelledby="pc-layer-l" data-seg="layer"><button type="button" class="chip" data-v="H" aria-pressed="false"><?= t('Hladina', 'Top') ?></button><button type="button" class="chip" data-v="M" aria-pressed="false"><?= t('Střed', 'Middle') ?></button><button type="button" class="chip" data-v="D" aria-pressed="false"><?= t('Dno', 'Bottom') ?></button></div></div>
+        <div class="pg-f pg-wide" data-f="shrimp"><span class="pg-fl" id="pc-shrimp-l"><?= t('Krevetky', 'Shrimp') ?></span><div class="pg-seg" role="group" aria-labelledby="pc-shrimp-l" data-seg="shrimp"><button type="button" class="chip" data-v="0" aria-pressed="false"><?= t('neublíží', 'harmless') ?></button><button type="button" class="chip" data-v="1" aria-pressed="false"><?= t('mladé', 'baby ones') ?></button><button type="button" class="chip" data-v="2" aria-pressed="false"><?= t('i dospělé', 'adults too') ?></button></div></div>
+        <div class="pg-f pg-wide pg-checks"><label class="pg-chk"><input type="checkbox" id="pc-nip"> <span><?= t('Okusuje ploutve', 'Nips fins') ?></span></label><label class="pg-chk"><input type="checkbox" id="pc-longFins"> <span><?= t('Má dlouhé ploutve', 'Has long fins') ?></span></label><label class="pg-chk"><input type="checkbox" id="pc-snails"> <span><?= t('Požírá šneky', 'Eats snails') ?></span></label><label class="pg-chk"><input type="checkbox" id="pc-males"> <span><?= t('Samci agresivní', 'Males aggressive') ?></span></label></div>
+        <div class="pg-f pg-wide" data-f="pred"><label for="pc-pred"><?= t('Dravost (0–2)', 'Predation (0–2)') ?></label><input type="text" id="pc-pred" inputmode="decimal" autocomplete="off"><small class="muted"><?= t('0 = nežere ryby; 0,5 = ryby menší než půlka její délky; 1 = menší než její délka; 2 = i ryby větší než ona', '0 = eats no fish; 0.5 = fish smaller than half its length; 1 = smaller than its length; 2 = even fish larger than it') ?></small><p class="pg-err" id="pc-pred-e" role="alert" hidden></p></div>
+        <div class="pg-f pg-wide" data-f="note"><label for="pc-note"><?= t('Poznámka', 'Note') ?></label><textarea id="pc-note" rows="3" maxlength="600"></textarea><p class="pg-err" id="pc-note-e" role="alert" hidden></p></div>
+      </div>
+    </details>
+    <div class="pg-actions">
+      <button type="submit" class="btn" id="pc-save"><?= fa('floppy-disk') ?> <?= t('Uložit vlastní druh', 'Save custom species') ?></button>
+      <button type="button" class="btn secondary" data-pc-close><?= t('Zrušit', 'Cancel') ?></button>
+    </div>
+  </form>
+</dialog>
 
 <div class="card pg-cta">
   <h2><?= fa('mobile-screen') ?> <?= t('Líbí se ti? Založ si ho doopravdy v appce', 'Like it? Set it up for real in the app') ?></h2>
@@ -128,7 +167,7 @@ akv_page_start(t('Zkušební akvárko', 'Playground'), 'playground', false, ['co
         'kind' => $s['kind'] ?? 'fish', 'water' => $s['water'] ?? 'fresh', 'tMin' => $s['tMin'], 'tMax' => $s['tMax'], 'phMin' => $s['phMin'], 'phMax' => $s['phMax'],
         'size' => $s['size'] ?? 5, 'vol' => $s['vol'] ?? 50, 'temper' => $s['temper'] ?? 'P', 'school' => $s['school'] ?? 0,
         'nip' => !empty($s['nip']), 'longFins' => !empty($s['longFins']), 'pred' => $s['pred'] ?? 0,
-        'shrimp' => $s['shrimp'] ?? 0, 'snails' => !empty($s['snails']), 'males' => !empty($s['males']),
+        'layer' => $s['layer'] ?? 'M', 'shrimp' => $s['shrimp'] ?? 0, 'snails' => !empty($s['snails']), 'males' => !empty($s['males']),
     ], $species),
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <noscript><div class="note"><?= t('Zkušební akvárko potřebuje zapnutý JavaScript.', 'The playground needs JavaScript enabled.') ?></div></noscript>

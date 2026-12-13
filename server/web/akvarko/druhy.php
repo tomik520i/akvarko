@@ -164,6 +164,7 @@ akv_page_start(t('Databáze ryb', 'Species database'), 'druhy', false, ['askai.j
       <p class="muted" style="font-size:13px"><?= t('Věrohodnost údajů hodnotí komunita v appce.', 'The credibility of the data is rated by the community in the app.') ?></p>
     </div>
     <p><a id="sheet-map" class="btn small secondary" href="/akvarko/mapa"><?= fa('diagram-project') ?> <?= t('Se kým se snáší – mapa', 'Who it gets along with – map') ?></a></p>
+    <p class="sheet-try"><a id="sheet-try" class="btn small secondary" href="/akvarko/playground"><?= fa('flask') ?> <?= t('Vyzkoušet v zkušebním akvárku', 'Try in the playground') ?></a> <a id="sheet-own" class="btn small secondary" href="/akvarko/playground"><?= fa('pen-to-square') ?> <?= t('Udělat si vlastní verzi', 'Make my own version') ?></a></p>
     <p><button type="button" class="btn small secondary" id="sheet-ai"><?= fa('wand-magic-sparkles') ?> <?= t('Zeptat se AI', 'Ask an AI') ?></button></p>
     <p class="credit" id="sheet-credit"></p>
     <div class="notes">

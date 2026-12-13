@@ -138,6 +138,12 @@
     $('sheet-src').hidden = !(comm && s.sources);
     $('sheet-sources').textContent = comm ? s.sources || '' : '';
     $('sheet-map').href = '/akvarko/mapa#' + encodeURIComponent(s.id);
+    {
+      const tMid = Math.round((Number(s.tMin) + Number(s.tMax)) / 2);
+      const w = s.water === 'marine' ? 'M' : Number(s.tMax) <= 22 ? 'C' : 'T';
+      $('sheet-try').href = `/akvarko/playground#v=${Math.max(1, Math.round(Number(s.vol) || 50))}&w=${w}&t=${tMid}&s=${encodeURIComponent(s.id)}:${Math.max(Number(s.school) || 0, 1)}`;
+      $('sheet-own').href = '/akvarko/playground?vlastni=' + encodeURIComponent(s.id);
+    }
     const c = credits[s.id], cr = $('sheet-credit');
     cr.replaceChildren();
     if (c) {
